@@ -16,6 +16,8 @@
     --accent-2: #9aa8e0;
     --line: #ddd2bd;
     --radius: 14px;
+    --stage-ink: rgba(247,242,234,0.9);
+    --stage-ink-soft: rgba(247,242,234,0.42);
   }
   * { box-sizing: border-box; }
   html, body {
@@ -39,6 +41,11 @@
     align-items: center;
     justify-content: center;
     overflow: hidden;
+    transition: background 0.4s ease;
+  }
+  #stage.stage-light {
+    --stage-ink: rgba(32,22,12,0.82);
+    --stage-ink-soft: rgba(32,22,12,0.48);
   }
   #loomCanvas {
     display: block;
@@ -50,7 +57,7 @@
     position: absolute;
     top: 20px;
     left: 24px;
-    color: rgba(247,242,234,0.55);
+    color: var(--stage-ink-soft);
     font-size: 13px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -62,7 +69,7 @@
     font-size: 18px;
     letter-spacing: 0.04em;
     text-transform: none;
-    color: rgba(247,242,234,0.9);
+    color: var(--stage-ink);
     font-weight: 600;
     margin-bottom: 2px;
   }
@@ -70,7 +77,7 @@
     position: absolute;
     bottom: 18px;
     left: 24px;
-    color: rgba(247,242,234,0.4);
+    color: var(--stage-ink-soft);
     font-size: 12px;
     max-width: 360px;
     line-height: 1.5;
@@ -166,11 +173,67 @@
     height: 22px;
     border-radius: 50%;
     cursor: pointer;
-    border: 2px solid transparent;
+    border: 2px solid rgba(0,0,0,0.14);
   }
   .swatch.active {
     border-color: var(--ink);
     transform: scale(1.12);
+  }
+  .palette-row {
+    display: flex;
+    gap: 6px;
+  }
+  .palette-btn {
+    flex: 1 1 auto;
+    background: var(--panel-2);
+    border: 1.5px solid transparent;
+    border-radius: 9px;
+    padding: 7px 4px;
+    font-size: 11.5px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .palette-btn .swatch-preview {
+    display: flex;
+    justify-content: center;
+    gap: 2px;
+    margin-bottom: 4px;
+  }
+  .palette-btn .swatch-preview i {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .palette-btn:hover { background: #e6dcc7; }
+  .palette-btn.active {
+    border-color: var(--accent);
+    background: #f0e2e2;
+  }
+  .check-row {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .check-item input { accent-color: var(--accent); cursor: pointer; }
+  .status-text {
+    font-size: 11px;
+    color: var(--ink-soft);
+    margin-top: 8px;
+    min-height: 14px;
+    line-height: 1.4;
+  }
+  .action-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
   input[type="color"] {
     width: 26px;
@@ -257,11 +320,16 @@
     </section>
 
     <section>
+      <h2>Palette</h2>
+      <div class="palette-row" id="paletteRow"></div>
+    </section>
+
+    <section>
       <h2>Color &amp; weight</h2>
       <div class="swatches" id="swatchRow"></div>
       <div class="slider-row" style="margin-top:12px;">
         <label>Weight</label>
-        <input type="range" id="weightSlider" min="1" max="9" step="0.5" value="3">
+        <input type="range" id="weightSlider" min="1" max="9" step="0.5" value="4">
       </div>
     </section>
 
@@ -285,10 +353,27 @@
     </section>
 
     <section>
+      <h2>Animate</h2>
+      <div class="check-row">
+        <label class="check-item"><input type="checkbox" id="animSpin"> Spin the whole pattern</label>
+        <label class="check-item"><input type="checkbox" id="animBreathe"> Breathe (pulse cell size)</label>
+        <label class="check-item"><input type="checkbox" id="animHue"> Cycle color hue</label>
+      </div>
+      <div class="slider-row">
+        <label>Speed</label>
+        <input type="range" id="speedSlider" min="0.25" max="3" step="0.05" value="1">
+      </div>
+    </section>
+
+    <section>
       <h2>Export</h2>
       <div class="action-row">
         <button class="action-btn" id="exportBtn">Save as PNG</button>
       </div>
+      <div class="action-row" style="margin-top:8px;">
+        <button class="action-btn secondary" id="recordBtn" disabled>Record GIF</button>
+      </div>
+      <div class="status-text" id="gifStatus">Turn on an animation above to enable GIF recording.</div>
     </section>
 
     <footer>17 wallpaper groups exist; this is 7 of them (p1, p2, pm, cm, pmm, p4, p6) &mdash; enough to feel the difference between translation, rotation, reflection, and glide.</footer>
@@ -316,15 +401,35 @@
     state.dirty = true;
   }
 
-  // ---------- palette ----------
-  const PALETTE = [
-    "#e8a0a0", // dusty rose
-    "#e8c988", // soft gold
-    "#8fcfc0", // seafoam
-    "#9aa8e8", // periwinkle
-    "#c9a0e8", // lilac
-    "#f2f2f2"  // chalk white
-  ];
+  // ---------- palettes ----------
+  // Each palette is a full look: canvas background, stroke swatches, whether
+  // strokes glow (suits a dark ground) or read flat/matte (suits a light one),
+  // an outline color for the dashed cell guide, and whether the stage text
+  // needs to flip to dark ink.
+  const PALETTES = {
+    miro: {
+      label: "Miro",
+      bgA: "#f3ead4", bgB: "#e9dcb8",
+      glow: false, light: true,
+      outline: "rgba(30,20,10,0.28)",
+      swatches: ["#e0402a", "#1c3f94", "#f2bc1f", "#171512", "#2f8f5b", "#f3ead4"]
+    },
+    hundertwasser: {
+      label: "Hundertwasser",
+      bgA: "#4a2a16", bgB: "#2c160a",
+      glow: false, light: false,
+      outline: "rgba(244,211,94,0.4)",
+      swatches: ["#f4d35e", "#e0562c", "#2a6ca8", "#2f8f5b", "#b3436b", "#f2f2ea"]
+    },
+    glass: {
+      label: "Stained Glass",
+      bgA: "#241f3d", bgB: "#1b1830",
+      glow: true, light: false,
+      outline: "rgba(247,242,234,0.28)",
+      swatches: ["#e8a0a0", "#e8c988", "#8fcfc0", "#9aa8e8", "#c9a0e8", "#f2f2f2"]
+    }
+  };
+  const PALETTE_ORDER = ["miro", "hundertwasser", "glass"];
 
   // ---------- symmetry group definitions ----------
   // Each op is a linear map (a,b,c,d) plus a local translation (ex,ey) applied
@@ -387,13 +492,20 @@
     group: "p4",
     cellSize: 130,
     tool: "pen",
-    color: PALETTE[0],
-    weight: 3,
+    palette: "miro",
+    color: PALETTES.miro.swatches[0],
+    weight: 4,
     strokes: [],      // committed strokes, local coords centered on cell origin
     active: null,      // stroke currently being drawn
     dirty: true,
-    history: []
+    history: [],
+    animation: { spin: false, breathe: false, hue: false, speed: 1 },
+    time: 0,
+    startTime: performance.now(),
+    recording: false
   };
+  const SPIN_DEG_PER_SEC = 16;
+  const HUE_DEG_PER_SEC = 36;
 
   // ---------- coordinate helpers ----------
   function stageCenter() {
@@ -417,8 +529,10 @@
     ctx.lineWidth = stroke.weight;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.shadowColor = stroke.color;
-    ctx.shadowBlur = stroke.weight * 1.6;
+    if (PALETTES[state.palette].glow) {
+      ctx.shadowColor = stroke.color;
+      ctx.shadowBlur = stroke.weight * 1.6;
+    }
 
     if (stroke.type === "pen") {
       const pts = stroke.points;
@@ -465,12 +579,32 @@
     const w = stage.clientWidth;
     const h = stage.clientHeight;
     const c = stageCenter();
+    const dpr = window.devicePixelRatio || 1;
+    const anim = state.animation;
 
     ctx.save();
     ctx.clearRect(0, 0, w, h);
 
-    const def = groupDefs(state.cellSize)[state.group];
-    const s = state.cellSize;
+    // "breathe": cell size gently pulses instead of staying fixed
+    const s = anim.breathe
+      ? state.cellSize * (1 + 0.18 * Math.sin(state.time * 1.3 * anim.speed))
+      : state.cellSize;
+
+    // "spin": the whole tiled pattern rotates rigidly around the canvas center.
+    // Composed directly into each op's matrix rather than via ctx.rotate,
+    // since setTransform() replaces (doesn't accumulate onto) the CTM.
+    const spinRad = anim.spin ? (state.time * SPIN_DEG_PER_SEC * anim.speed * Math.PI / 180) : 0;
+    const Sa = Math.cos(spinRad), Sb = Math.sin(spinRad), Sc = -Math.sin(spinRad), Sd = Math.cos(spinRad);
+
+    // "hue": cycle the color of every stroke together via a canvas filter
+    if (anim.hue) {
+      const hueDeg = (state.time * HUE_DEG_PER_SEC * anim.speed) % 360;
+      ctx.filter = "hue-rotate(" + hueDeg.toFixed(1) + "deg) saturate(1.1)";
+    } else {
+      ctx.filter = "none";
+    }
+
+    const def = groupDefs(s)[state.group];
     const maxDist = Math.hypot(w, h) / 2 + s * 1.5;
     const range = Math.ceil(maxDist / s) + 2;
 
@@ -483,27 +617,29 @@
         if (Math.hypot(bx, by) > maxDist) continue;
 
         for (const op of def.ops) {
-          const tx = c.x + bx + op.ex;
-          const ty = c.y + by + op.ey;
-          if (tx < -s || tx > w + s || ty < -s || ty > h + s) continue;
-          ctx.setTransform(
-            (window.devicePixelRatio || 1) * op.a,
-            (window.devicePixelRatio || 1) * op.b,
-            (window.devicePixelRatio || 1) * op.c,
-            (window.devicePixelRatio || 1) * op.d,
-            (window.devicePixelRatio || 1) * tx,
-            (window.devicePixelRatio || 1) * ty
-          );
+          const offX = bx + op.ex;
+          const offY = by + op.ey;
+          // compose spin ∘ op
+          const a = Sa * op.a + Sc * op.b;
+          const b = Sb * op.a + Sd * op.b;
+          const cc = Sa * op.c + Sc * op.d;
+          const d = Sb * op.c + Sd * op.d;
+          const rx = Sa * offX + Sc * offY;
+          const ry = Sb * offX + Sd * offY;
+          const tx = c.x + rx;
+          const ty = c.y + ry;
+          if (tx < -s * 1.5 || tx > w + s * 1.5 || ty < -s * 1.5 || ty > h + s * 1.5) continue;
+          ctx.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * tx, dpr * ty);
           for (const stroke of strokes) drawStroke(stroke);
         }
       }
     }
 
     // reset to plain dpr transform for the UI overlay (cell outline)
-    const dpr = window.devicePixelRatio || 1;
+    ctx.filter = "none";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
-    ctx.strokeStyle = "rgba(247,242,234,0.28)";
+    ctx.strokeStyle = PALETTES[state.palette].outline;
     ctx.lineWidth = 1;
     ctx.setLineDash([5, 5]);
     ctx.strokeRect(c.x - s / 2, c.y - s / 2, s, s);
@@ -518,7 +654,14 @@
   }
 
   function loop() {
-    if (state.dirty) render();
+    const anim = state.animation;
+    const animating = anim.spin || anim.breathe || anim.hue;
+    if (animating || state.recording) {
+      state.time = (performance.now() - state.startTime) / 1000;
+      render();
+    } else if (state.dirty) {
+      render();
+    }
     requestAnimationFrame(loop);
   }
 
@@ -608,8 +751,9 @@
     const half = s / 2 * 0.82;
     const n = 3 + Math.floor(Math.random() * 4);
     const strokes = [];
+    const swatches = PALETTES[state.palette].swatches;
     for (let i = 0; i < n; i++) {
-      const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+      const color = swatches[Math.floor(Math.random() * swatches.length)];
       const kind = ["dot", "circle", "line", "pen"][Math.floor(Math.random() * 4)];
       const weight = 2 + Math.random() * 4;
       if (kind === "dot") {
@@ -640,12 +784,125 @@
 
   function rand(a, b) { return a + Math.random() * (b - a); }
 
-  // ---------- export ----------
+  // ---------- export: PNG ----------
   function exportPNG() {
     const link = document.createElement("a");
     link.download = "kaleidoscope-loom-" + state.group + ".png";
     link.href = canvas.toDataURL("image/png");
     link.click();
+  }
+
+  // ---------- export: animated GIF ----------
+  // gif.js has no pure-canvas equivalent worth hand-rolling here, so it's
+  // fetched from cdnjs on first use rather than bundled — this is the one
+  // place this file needs a network connection. The worker script is fetched
+  // as text and turned into a blob URL so no second file is ever needed on
+  // disk; everything the browser touches still comes from this one HTML file
+  // plus that one runtime fetch.
+  const GIF_JS_URL = "https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js";
+  const GIF_WORKER_URL = "https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js";
+  let gifLibPromise = null;
+  let gifWorkerUrlPromise = null;
+
+  function loadGifLib() {
+    if (window.GIF) return Promise.resolve(window.GIF);
+    if (!gifLibPromise) {
+      gifLibPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = GIF_JS_URL;
+        script.onload = () => resolve(window.GIF);
+        script.onerror = () => reject(new Error("Could not load the GIF encoder (no internet connection?)."));
+        document.head.appendChild(script);
+      });
+    }
+    return gifLibPromise;
+  }
+
+  function loadGifWorkerUrl() {
+    if (!gifWorkerUrlPromise) {
+      gifWorkerUrlPromise = fetch(GIF_WORKER_URL)
+        .then((r) => r.text())
+        .then((text) => URL.createObjectURL(new Blob([text], { type: "application/javascript" })));
+    }
+    return gifWorkerUrlPromise;
+  }
+
+  const gifCanvas = document.createElement("canvas");
+  const gifCtx = gifCanvas.getContext("2d");
+
+  function sizeGifCanvas() {
+    const maxW = 480;
+    const scale = Math.min(1, maxW / stage.clientWidth);
+    gifCanvas.width = Math.max(1, Math.round(stage.clientWidth * scale));
+    gifCanvas.height = Math.max(1, Math.round(stage.clientHeight * scale));
+  }
+
+  function setGifStatus(text) {
+    document.getElementById("gifStatus").textContent = text;
+  }
+
+  async function recordGif() {
+    if (state.recording) return;
+    const anim = state.animation;
+    if (!(anim.spin || anim.breathe || anim.hue)) {
+      setGifStatus("Turn on an animation above to enable GIF recording.");
+      return;
+    }
+    const recordBtn = document.getElementById("recordBtn");
+    recordBtn.disabled = true;
+    state.recording = true;
+    try {
+      setGifStatus("Loading GIF encoder…");
+      const GIFCtor = await loadGifLib();
+      const workerUrl = await loadGifWorkerUrl();
+
+      sizeGifCanvas();
+      const fps = 12;
+      const seconds = 4;
+      const totalFrames = fps * seconds;
+      const delayMs = Math.round(1000 / fps);
+
+      const gif = new GIFCtor({
+        workers: 2,
+        quality: 8,
+        workerScript: workerUrl,
+        width: gifCanvas.width,
+        height: gifCanvas.height
+      });
+
+      gif.on("progress", (p) => setGifStatus("Encoding GIF… " + Math.round(p * 100) + "%"));
+      gif.on("finished", (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.download = "kaleidoscope-loom-" + state.group + ".gif";
+        link.href = url;
+        link.click();
+        setGifStatus("Saved. Record again anytime an animation is on.");
+        state.recording = false;
+        recordBtn.disabled = false;
+      });
+
+      let captured = 0;
+      await new Promise((resolve) => {
+        const iv = setInterval(() => {
+          gifCtx.clearRect(0, 0, gifCanvas.width, gifCanvas.height);
+          gifCtx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, gifCanvas.width, gifCanvas.height);
+          gif.addFrame(gifCanvas, { copy: true, delay: delayMs });
+          captured++;
+          setGifStatus("Capturing frame " + captured + " / " + totalFrames + "…");
+          if (captured >= totalFrames) {
+            clearInterval(iv);
+            resolve();
+          }
+        }, delayMs);
+      });
+      setGifStatus("Encoding GIF…");
+      gif.render();
+    } catch (err) {
+      setGifStatus(err.message || "GIF export failed. Check your internet connection.");
+      state.recording = false;
+      recordBtn.disabled = false;
+    }
   }
 
   // ---------- UI wiring ----------
@@ -673,17 +930,6 @@
   });
 
   const swatchRow = document.getElementById("swatchRow");
-  PALETTE.forEach((color, i) => {
-    const sw = document.createElement("div");
-    sw.className = "swatch" + (i === 0 ? " active" : "");
-    sw.style.background = color;
-    sw.addEventListener("click", () => {
-      state.color = color;
-      document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
-      sw.classList.add("active");
-    });
-    swatchRow.appendChild(sw);
-  });
   const customColor = document.createElement("input");
   customColor.type = "color";
   customColor.value = "#e8a0a0";
@@ -691,7 +937,54 @@
     state.color = customColor.value;
     document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
   });
-  swatchRow.appendChild(customColor);
+
+  function buildSwatchRow() {
+    swatchRow.innerHTML = "";
+    const swatches = PALETTES[state.palette].swatches;
+    swatches.forEach((color, i) => {
+      const sw = document.createElement("div");
+      sw.className = "swatch" + (i === 0 ? " active" : "");
+      sw.style.background = color;
+      sw.addEventListener("click", () => {
+        state.color = color;
+        document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+        sw.classList.add("active");
+      });
+      swatchRow.appendChild(sw);
+    });
+    state.color = swatches[0];
+    swatchRow.appendChild(customColor);
+  }
+
+  function applyPalette(key) {
+    state.palette = key;
+    const def = PALETTES[key];
+    stage.style.background = "radial-gradient(circle at 50% 40%, " + def.bgB + ", " + def.bgA + " 70%)";
+    stage.classList.toggle("stage-light", !!def.light);
+    document.querySelectorAll(".palette-btn").forEach((b) => b.classList.toggle("active", b.dataset.palette === key));
+    buildSwatchRow();
+    requestRender();
+  }
+
+  const paletteRow = document.getElementById("paletteRow");
+  PALETTE_ORDER.forEach((key) => {
+    const def = PALETTES[key];
+    const btn = document.createElement("button");
+    btn.className = "palette-btn" + (key === state.palette ? " active" : "");
+    btn.dataset.palette = key;
+    const dots = def.swatches.slice(0, 4).map((c) => '<i style="background:' + c + '"></i>').join("");
+    btn.innerHTML = '<span class="swatch-preview">' + dots + "</span>" + def.label;
+    btn.addEventListener("click", () => applyPalette(key));
+    paletteRow.appendChild(btn);
+  });
+
+  document.querySelectorAll(".tool-btn").forEach((btn) => {
+    if (btn.dataset.tool === state.tool) btn.classList.add("active");
+    btn.addEventListener("click", () => {
+      state.tool = btn.dataset.tool;
+      document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+  });
 
   document.getElementById("weightSlider").addEventListener("input", (e) => {
     state.weight = parseFloat(e.target.value);
@@ -707,10 +1000,37 @@
   document.getElementById("randomizeBtn").addEventListener("click", randomMotif);
   document.getElementById("exportBtn").addEventListener("click", exportPNG);
 
-  window.addEventListener("resize", sizeCanvas);
+  // ---------- animation UI ----------
+  const recordBtn = document.getElementById("recordBtn");
+  function refreshAnimState() {
+    const anim = state.animation;
+    const on = anim.spin || anim.breathe || anim.hue;
+    recordBtn.disabled = !on || state.recording;
+    if (!state.recording) {
+      setGifStatus(on ? "Ready to record a 4-second loop." : "Turn on an animation above to enable GIF recording.");
+    }
+    requestRender();
+  }
+  document.getElementById("animSpin").addEventListener("change", (e) => {
+    state.animation.spin = e.target.checked; refreshAnimState();
+  });
+  document.getElementById("animBreathe").addEventListener("change", (e) => {
+    state.animation.breathe = e.target.checked; refreshAnimState();
+  });
+  document.getElementById("animHue").addEventListener("change", (e) => {
+    state.animation.hue = e.target.checked; refreshAnimState();
+  });
+  document.getElementById("speedSlider").addEventListener("input", (e) => {
+    state.animation.speed = parseFloat(e.target.value);
+  });
+  recordBtn.addEventListener("click", recordGif);
+
+  window.addEventListener("resize", () => { sizeCanvas(); sizeGifCanvas(); });
 
   // ---------- init ----------
   sizeCanvas();
+  sizeGifCanvas();
+  applyPalette(state.palette);
   randomMotif();
   loop();
 })();
