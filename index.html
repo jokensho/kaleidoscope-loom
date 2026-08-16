@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kaleidoscope Loom</title>
+<style>
+  :root {
+    --bg-canvas: #1b1830;
+    --bg-canvas-2: #241f3d;
+    --panel: #f7f2ea;
+    --panel-2: #efe7d8;
+    --ink: #2a2438;
+    --ink-soft: #6b6280;
+    --accent: #c98a8a;
+    --accent-2: #9aa8e0;
+    --line: #ddd2bd;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg-canvas);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    overflow: hidden;
+  }
+  #app {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+  }
+  #stage {
+    flex: 1;
+    position: relative;
+    background: radial-gradient(circle at 50% 40%, var(--bg-canvas-2), var(--bg-canvas) 70%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #loomCanvas {
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+    box-shadow: 0 0 60px rgba(0,0,0,0.4);
+  }
+  #title-mark {
+    position: absolute;
+    top: 20px;
+    left: 24px;
+    color: rgba(247,242,234,0.55);
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    pointer-events: none;
+    user-select: none;
+  }
+  #title-mark strong {
+    display: block;
+    font-size: 18px;
+    letter-spacing: 0.04em;
+    text-transform: none;
+    color: rgba(247,242,234,0.9);
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  #hint {
+    position: absolute;
+    bottom: 18px;
+    left: 24px;
+    color: rgba(247,242,234,0.4);
+    font-size: 12px;
+    max-width: 360px;
+    line-height: 1.5;
+    pointer-events: none;
+    user-select: none;
+  }
+  #panel {
+    width: 300px;
+    flex-shrink: 0;
+    background: var(--panel);
+    padding: 22px 20px 20px;
+    overflow-y: auto;
+    box-shadow: -2px 0 24px rgba(0,0,0,0.25);
+  }
+  #panel h1 {
+    font-size: 17px;
+    margin: 0 0 2px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  #panel .tagline {
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin: 0 0 18px;
+    line-height: 1.4;
+  }
+  section {
+    margin-bottom: 18px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  section:last-of-type { border-bottom: none; }
+  section h2 {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--ink-soft);
+    margin: 0 0 10px;
+  }
+  .group-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .group-btn {
+    background: var(--panel-2);
+    border: 1.5px solid transparent;
+    border-radius: 9px;
+    padding: 8px 6px;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: left;
+    line-height: 1.25;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .group-btn strong { display: block; font-size: 13px; }
+  .group-btn span { color: var(--ink-soft); font-size: 10.5px; }
+  .group-btn:hover { background: #e6dcc7; }
+  .group-btn.active {
+    border-color: var(--accent);
+    background: #f0e2e2;
+  }
+  .tool-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tool-btn {
+    flex: 1 1 auto;
+    min-width: 56px;
+    background: var(--panel-2);
+    border: 1.5px solid transparent;
+    border-radius: 9px;
+    padding: 8px 4px;
+    font-size: 12px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .tool-btn:hover { background: #e6dcc7; }
+  .tool-btn.active {
+    border-color: var(--accent-2);
+    background: #e3e6f5;
+  }
+  .swatches {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .swatch.active {
+    border-color: var(--ink);
+    transform: scale(1.12);
+  }
+  input[type="color"] {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    padding: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .slider-row label {
+    font-size: 12px;
+    color: var(--ink-soft);
+    width: 64px;
+    flex-shrink: 0;
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+  }
+  .action-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .action-btn {
+    flex: 1 1 auto;
+    background: var(--ink);
+    color: var(--panel);
+    border: none;
+    border-radius: 9px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .action-btn.secondary {
+    background: transparent;
+    color: var(--ink);
+    border: 1.5px solid var(--line);
+    font-weight: 500;
+  }
+  .action-btn:hover { opacity: 0.85; }
+  .action-btn:active { transform: translateY(1px); }
+  #panel footer {
+    font-size: 10.5px;
+    color: var(--ink-soft);
+    line-height: 1.5;
+    margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div id="title-mark"><strong>Kaleidoscope Loom</strong>draw once, watch it repeat</div>
+    <canvas id="loomCanvas"></canvas>
+    <div id="hint">Draw inside the dashed cell. Every mark you make there is echoed across the canvas by the symmetry group you've picked &mdash; try switching groups mid-drawing.</div>
+  </div>
+
+  <div id="panel">
+    <h1>Kaleidoscope Loom</h1>
+    <p class="tagline">A small tool for drawing wallpaper-symmetry patterns. Pick a group, draw a motif, watch the plane fill in live.</p>
+
+    <section>
+      <h2>Symmetry group</h2>
+      <div class="group-grid" id="groupGrid"></div>
+    </section>
+
+    <section>
+      <h2>Tool</h2>
+      <div class="tool-row" id="toolRow">
+        <button class="tool-btn" data-tool="pen">Pen</button>
+        <button class="tool-btn" data-tool="line">Line</button>
+        <button class="tool-btn" data-tool="circle">Circle</button>
+        <button class="tool-btn" data-tool="dot">Dot</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Color &amp; weight</h2>
+      <div class="swatches" id="swatchRow"></div>
+      <div class="slider-row" style="margin-top:12px;">
+        <label>Weight</label>
+        <input type="range" id="weightSlider" min="1" max="9" step="0.5" value="3">
+      </div>
+    </section>
+
+    <section>
+      <h2>Repeat scale</h2>
+      <div class="slider-row">
+        <label>Cell size</label>
+        <input type="range" id="cellSlider" min="60" max="240" step="2" value="130">
+      </div>
+    </section>
+
+    <section>
+      <h2>Motif</h2>
+      <div class="action-row">
+        <button class="action-btn secondary" id="undoBtn">Undo</button>
+        <button class="action-btn secondary" id="clearBtn">Clear</button>
+      </div>
+      <div class="action-row" style="margin-top:8px;">
+        <button class="action-btn" id="randomizeBtn">Randomize motif</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Export</h2>
+      <div class="action-row">
+        <button class="action-btn" id="exportBtn">Save as PNG</button>
+      </div>
+    </section>
+
+    <footer>17 wallpaper groups exist; this is 7 of them (p1, p2, pm, cm, pmm, p4, p6) &mdash; enough to feel the difference between translation, rotation, reflection, and glide.</footer>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- canvas setup ----------
+  const canvas = document.getElementById("loomCanvas");
+  const ctx = canvas.getContext("2d");
+  const stage = document.getElementById("stage");
+
+  function sizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    state.dirty = true;
+  }
+
+  // ---------- palette ----------
+  const PALETTE = [
+    "#e8a0a0", // dusty rose
+    "#e8c988", // soft gold
+    "#8fcfc0", // seafoam
+    "#9aa8e8", // periwinkle
+    "#c9a0e8", // lilac
+    "#f2f2f2"  // chalk white
+  ];
+
+  // ---------- symmetry group definitions ----------
+  // Each op is a linear map (a,b,c,d) plus a local translation (ex,ey) applied
+  // before the lattice translation. Canvas transform convention:
+  //   x' = a*x + c*y + e
+  //   y' = b*x + d*y + f
+  function rot(deg) {
+    const t = deg * Math.PI / 180;
+    return { a: Math.cos(t), b: Math.sin(t), c: -Math.sin(t), d: Math.cos(t), ex: 0, ey: 0 };
+  }
+  const ID = { a: 1, b: 0, c: 0, d: 1, ex: 0, ey: 0 };
+  const REFLECT_X = { a: -1, b: 0, c: 0, d: 1, ex: 0, ey: 0 }; // mirror across vertical line
+  const REFLECT_Y = { a: 1, b: 0, c: 0, d: -1, ex: 0, ey: 0 }; // mirror across horizontal line
+  const ROT180 = { a: -1, b: 0, c: 0, d: -1, ex: 0, ey: 0 };
+
+  function groupDefs(s) {
+    return {
+      p1: {
+        label: "p1", desc: "pure translation",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        ops: [ID]
+      },
+      p2: {
+        label: "p2", desc: "180° rotation",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        ops: [ID, ROT180]
+      },
+      pm: {
+        label: "pm", desc: "mirror reflection",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        ops: [ID, REFLECT_X]
+      },
+      cm: {
+        label: "cm", desc: "glide reflection",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        ops: [ID, { a: -1, b: 0, c: 0, d: 1, ex: 0, ey: s / 2 }]
+      },
+      pmm: {
+        label: "pmm", desc: "two mirror axes",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        ops: [ID, REFLECT_X, REFLECT_Y, ROT180]
+      },
+      p4: {
+        label: "p4", desc: "4-fold rotation",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        ops: [rot(0), rot(90), rot(180), rot(270)]
+      },
+      p6: {
+        label: "p6", desc: "6-fold rotation",
+        t1: { x: s, y: 0 }, t2: { x: s / 2, y: s * Math.sqrt(3) / 2 },
+        ops: [rot(0), rot(60), rot(120), rot(180), rot(240), rot(300)]
+      }
+    };
+  }
+
+  const GROUP_ORDER = ["p1", "p2", "pm", "cm", "pmm", "p4", "p6"];
+
+  // ---------- app state ----------
+  const state = {
+    group: "p4",
+    cellSize: 130,
+    tool: "pen",
+    color: PALETTE[0],
+    weight: 3,
+    strokes: [],      // committed strokes, local coords centered on cell origin
+    active: null,      // stroke currently being drawn
+    dirty: true,
+    history: []
+  };
+
+  // ---------- coordinate helpers ----------
+  function stageCenter() {
+    return { x: stage.clientWidth / 2, y: stage.clientHeight / 2 };
+  }
+
+  function localFromEvent(e) {
+    const rect = canvas.getBoundingClientRect();
+    const c = stageCenter();
+    return {
+      x: (e.clientX - rect.left) - c.x,
+      y: (e.clientY - rect.top) - c.y
+    };
+  }
+
+  // ---------- stroke drawing (in local, untransformed space) ----------
+  function drawStroke(stroke) {
+    ctx.save();
+    ctx.strokeStyle = stroke.color;
+    ctx.fillStyle = stroke.color;
+    ctx.lineWidth = stroke.weight;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.shadowColor = stroke.color;
+    ctx.shadowBlur = stroke.weight * 1.6;
+
+    if (stroke.type === "pen") {
+      const pts = stroke.points;
+      if (pts.length < 2) {
+        if (pts.length === 1) {
+          ctx.beginPath();
+          ctx.arc(pts[0].x, pts[0].y, stroke.weight / 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const mx = (pts[i].x + pts[i + 1].x) / 2;
+          const my = (pts[i].y + pts[i + 1].y) / 2;
+          ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+        }
+        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+        ctx.stroke();
+      }
+    } else if (stroke.type === "line") {
+      ctx.beginPath();
+      ctx.moveTo(stroke.x1, stroke.y1);
+      ctx.lineTo(stroke.x2, stroke.y2);
+      ctx.stroke();
+    } else if (stroke.type === "circle") {
+      ctx.beginPath();
+      ctx.arc(stroke.cx, stroke.cy, stroke.r, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (stroke.type === "dot") {
+      ctx.beginPath();
+      ctx.arc(stroke.x, stroke.y, stroke.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function allStrokes() {
+    return state.active ? state.strokes.concat([state.active]) : state.strokes;
+  }
+
+  // ---------- render ----------
+  function render() {
+    const w = stage.clientWidth;
+    const h = stage.clientHeight;
+    const c = stageCenter();
+
+    ctx.save();
+    ctx.clearRect(0, 0, w, h);
+
+    const def = groupDefs(state.cellSize)[state.group];
+    const s = state.cellSize;
+    const maxDist = Math.hypot(w, h) / 2 + s * 1.5;
+    const range = Math.ceil(maxDist / s) + 2;
+
+    const strokes = allStrokes();
+
+    for (let n = -range; n <= range; n++) {
+      for (let m = -range; m <= range; m++) {
+        const bx = n * def.t1.x + m * def.t2.x;
+        const by = n * def.t1.y + m * def.t2.y;
+        if (Math.hypot(bx, by) > maxDist) continue;
+
+        for (const op of def.ops) {
+          const tx = c.x + bx + op.ex;
+          const ty = c.y + by + op.ey;
+          if (tx < -s || tx > w + s || ty < -s || ty > h + s) continue;
+          ctx.setTransform(
+            (window.devicePixelRatio || 1) * op.a,
+            (window.devicePixelRatio || 1) * op.b,
+            (window.devicePixelRatio || 1) * op.c,
+            (window.devicePixelRatio || 1) * op.d,
+            (window.devicePixelRatio || 1) * tx,
+            (window.devicePixelRatio || 1) * ty
+          );
+          for (const stroke of strokes) drawStroke(stroke);
+        }
+      }
+    }
+
+    // reset to plain dpr transform for the UI overlay (cell outline)
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.save();
+    ctx.strokeStyle = "rgba(247,242,234,0.28)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 5]);
+    ctx.strokeRect(c.x - s / 2, c.y - s / 2, s, s);
+    ctx.restore();
+
+    ctx.restore();
+    state.dirty = false;
+  }
+
+  function requestRender() {
+    state.dirty = true;
+  }
+
+  function loop() {
+    if (state.dirty) render();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- history ----------
+  function pushHistory() {
+    state.history.push(JSON.stringify(state.strokes));
+    if (state.history.length > 60) state.history.shift();
+  }
+
+  function commitStroke(stroke) {
+    pushHistory();
+    state.strokes.push(stroke);
+    state.active = null;
+    requestRender();
+  }
+
+  function undo() {
+    if (!state.history.length) return;
+    state.strokes = JSON.parse(state.history.pop());
+    requestRender();
+  }
+
+  function clearMotif() {
+    if (state.strokes.length) pushHistory();
+    state.strokes = [];
+    requestRender();
+  }
+
+  // ---------- pointer interaction ----------
+  let dragStart = null;
+  let penPoints = null;
+
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    const p = localFromEvent(e);
+    if (state.tool === "pen") {
+      penPoints = [p];
+      state.active = { type: "pen", points: penPoints, color: state.color, weight: state.weight };
+      requestRender();
+    } else if (state.tool === "line") {
+      dragStart = p;
+      state.active = { type: "line", x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: state.color, weight: state.weight };
+      requestRender();
+    } else if (state.tool === "circle") {
+      dragStart = p;
+      state.active = { type: "circle", cx: p.x, cy: p.y, r: 0.001, color: state.color, weight: state.weight };
+      requestRender();
+    } else if (state.tool === "dot") {
+      commitStroke({ type: "dot", x: p.x, y: p.y, r: state.weight * 1.4, color: state.color });
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!state.active) return;
+    const p = localFromEvent(e);
+    if (state.tool === "pen") {
+      penPoints.push(p);
+      requestRender();
+    } else if (state.tool === "line") {
+      state.active.x2 = p.x;
+      state.active.y2 = p.y;
+      requestRender();
+    } else if (state.tool === "circle") {
+      state.active.r = Math.max(1, Math.hypot(p.x - dragStart.x, p.y - dragStart.y));
+      requestRender();
+    }
+  });
+
+  function endStroke() {
+    if (!state.active) return;
+    const s = state.active;
+    if (s.type === "pen" && s.points.length < 2) { state.active = null; requestRender(); return; }
+    if (s.type === "line" && Math.hypot(s.x2 - s.x1, s.y2 - s.y1) < 2) { state.active = null; requestRender(); return; }
+    if (s.type === "circle" && s.r < 2) { state.active = null; requestRender(); return; }
+    commitStroke(s);
+    dragStart = null;
+    penPoints = null;
+  }
+
+  canvas.addEventListener("pointerup", endStroke);
+  canvas.addEventListener("pointercancel", endStroke);
+
+  // ---------- randomize ----------
+  function randomMotif() {
+    if (state.strokes.length) pushHistory();
+    const s = state.cellSize;
+    const half = s / 2 * 0.82;
+    const n = 3 + Math.floor(Math.random() * 4);
+    const strokes = [];
+    for (let i = 0; i < n; i++) {
+      const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+      const kind = ["dot", "circle", "line", "pen"][Math.floor(Math.random() * 4)];
+      const weight = 2 + Math.random() * 4;
+      if (kind === "dot") {
+        strokes.push({ type: "dot", x: rand(-half, half), y: rand(-half, half), r: weight * 1.6, color });
+      } else if (kind === "circle") {
+        strokes.push({ type: "circle", cx: rand(-half, half), cy: rand(-half, half), r: rand(6, half * 0.5), color, weight });
+      } else if (kind === "line") {
+        const x1 = rand(-half, half), y1 = rand(-half, half);
+        strokes.push({ type: "line", x1, y1, x2: x1 + rand(-half, half) * 0.6, y2: y1 + rand(-half, half) * 0.6, color, weight });
+      } else {
+        const x0 = rand(-half, half), y0 = rand(-half, half);
+        const pts = [];
+        const steps = 5 + Math.floor(Math.random() * 4);
+        let x = x0, y = y0;
+        for (let k = 0; k < steps; k++) {
+          x += rand(-half * 0.35, half * 0.35);
+          y += rand(-half * 0.35, half * 0.35);
+          x = Math.max(-half, Math.min(half, x));
+          y = Math.max(-half, Math.min(half, y));
+          pts.push({ x, y });
+        }
+        strokes.push({ type: "pen", points: pts, color, weight });
+      }
+    }
+    state.strokes = strokes;
+    requestRender();
+  }
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  // ---------- export ----------
+  function exportPNG() {
+    const link = document.createElement("a");
+    link.download = "kaleidoscope-loom-" + state.group + ".png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }
+
+  // ---------- UI wiring ----------
+  const groupGrid = document.getElementById("groupGrid");
+  GROUP_ORDER.forEach((key) => {
+    const def = groupDefs(100)[key];
+    const btn = document.createElement("button");
+    btn.className = "group-btn" + (key === state.group ? " active" : "");
+    btn.dataset.group = key;
+    btn.innerHTML = "<strong>" + def.label + "</strong><span>" + def.desc + "</span>";
+    btn.addEventListener("click", () => {
+      state.group = key;
+      document.querySelectorAll(".group-btn").forEach((b) => b.classList.toggle("active", b.dataset.group === key));
+      requestRender();
+    });
+    groupGrid.appendChild(btn);
+  });
+
+  document.querySelectorAll(".tool-btn").forEach((btn) => {
+    if (btn.dataset.tool === state.tool) btn.classList.add("active");
+    btn.addEventListener("click", () => {
+      state.tool = btn.dataset.tool;
+      document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+  });
+
+  const swatchRow = document.getElementById("swatchRow");
+  PALETTE.forEach((color, i) => {
+    const sw = document.createElement("div");
+    sw.className = "swatch" + (i === 0 ? " active" : "");
+    sw.style.background = color;
+    sw.addEventListener("click", () => {
+      state.color = color;
+      document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+      sw.classList.add("active");
+    });
+    swatchRow.appendChild(sw);
+  });
+  const customColor = document.createElement("input");
+  customColor.type = "color";
+  customColor.value = "#e8a0a0";
+  customColor.addEventListener("input", () => {
+    state.color = customColor.value;
+    document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+  });
+  swatchRow.appendChild(customColor);
+
+  document.getElementById("weightSlider").addEventListener("input", (e) => {
+    state.weight = parseFloat(e.target.value);
+  });
+
+  document.getElementById("cellSlider").addEventListener("input", (e) => {
+    state.cellSize = parseFloat(e.target.value);
+    requestRender();
+  });
+
+  document.getElementById("undoBtn").addEventListener("click", undo);
+  document.getElementById("clearBtn").addEventListener("click", clearMotif);
+  document.getElementById("randomizeBtn").addEventListener("click", randomMotif);
+  document.getElementById("exportBtn").addEventListener("click", exportPNG);
+
+  window.addEventListener("resize", sizeCanvas);
+
+  // ---------- init ----------
+  sizeCanvas();
+  randomMotif();
+  loop();
+})();
+</script>
+</body>
+</html>

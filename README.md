@@ -1,0 +1,7 @@
+"Kaleidoscope Loom" is a single-file interactive HTML pattern generator (`index.html`, ~720 lines). Draw a small motif (freehand pen, lines, circles, dots) inside one square cell and it's echoed live across the whole canvas by whichever wallpaper symmetry group is selected: p1 (translation), p2 (180° rotation), pm (mirror), cm (glide reflection), pmm (two mirror axes), p4 (4-fold rotation), or p6 (6-fold rotation). Every stroke re-tiles the canvas on the same animation frame, no separate render step. `BRIEF.md` is the creative brief this was built from.
+
+Current state: working, freshly built, no git history yet. No build step or dependencies, runs by opening `index.html` directly in a browser. Includes a randomize-motif button and PNG export.
+
+Stack: vanilla HTML/CSS/JS, `<canvas>` 2D API only. Symmetry is implemented directly as affine transform matrices (`ctx.setTransform`), no geometry library.
+
+Still relevant: yes, complete first pass. The seven groups cover translation, rotation, reflection, and glide reflection, the four distinct symmetry operations, without the exhaustive weight of all 17 groups. Known simplification worth remembering: the drawable region is a full cell rather than a minimal asymmetric fundamental domain (see BRIEF.md's note on this) — fine for a pattern-design toy, worth flagging if this is ever held up against a strict crystallographic reference. Remaining groups (the other 10 of the 17) and a stricter true-fundamental-domain mode are natural extensions, not missing work for this pass.
