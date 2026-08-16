@@ -235,6 +235,41 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
+  .group-btn:disabled, .group-btn:disabled:hover {
+    opacity: 0.35;
+    cursor: not-allowed;
+    background: var(--panel-2);
+  }
+  .mode-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .mode-btn {
+    flex: 1 1 auto;
+    background: var(--panel-2);
+    border: 1.5px solid transparent;
+    border-radius: 9px;
+    padding: 8px 6px;
+    font-size: 12.5px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .mode-btn:hover { background: #e6dcc7; }
+  .mode-btn.active {
+    border-color: var(--accent);
+    background: #f0e2e2;
+  }
+  .hint-text {
+    font-size: 11px;
+    color: var(--ink-soft);
+    line-height: 1.5;
+    margin: 8px 0 10px;
+  }
+  .edge-btn.armed {
+    border-color: var(--accent-2);
+    background: #e3e6f5;
+  }
   input[type="color"] {
     width: 26px;
     height: 26px;
@@ -305,8 +340,28 @@
     <p class="tagline">A small tool for drawing wallpaper-symmetry patterns. Pick a group, draw a motif, watch the plane fill in live.</p>
 
     <section>
+      <h2>Mode</h2>
+      <div class="mode-row" id="modeRow">
+        <button class="mode-btn" data-mode="motif">Motif</button>
+        <button class="mode-btn" data-mode="escher">Escher edges</button>
+      </div>
+    </section>
+
+    <section>
       <h2>Symmetry group</h2>
       <div class="group-grid" id="groupGrid"></div>
+    </section>
+
+    <section id="escherSection" style="display:none;">
+      <h2>Edges</h2>
+      <p class="hint-text">Pick an edge, then drag anywhere across the canvas &mdash; the stroke snaps to the two corners automatically, and its symmetric partner edge is generated for you.</p>
+      <div class="action-row">
+        <button class="action-btn secondary edge-btn" id="edgeLeftBtn" data-edge="left">Left edge</button>
+        <button class="action-btn secondary edge-btn" id="edgeTopBtn" data-edge="top">Top edge</button>
+      </div>
+      <div class="action-row" style="margin-top:8px;">
+        <button class="action-btn secondary" id="clearEdgesBtn">Clear edges</button>
+      </div>
     </section>
 
     <section>
@@ -369,6 +424,7 @@
       <h2>Export</h2>
       <div class="action-row">
         <button class="action-btn" id="exportBtn">Save as PNG</button>
+        <button class="action-btn" id="exportSvgBtn">Save as SVG</button>
       </div>
       <div class="action-row" style="margin-top:8px;">
         <button class="action-btn secondary" id="recordBtn" disabled>Record GIF</button>
@@ -502,10 +558,16 @@
     animation: { spin: false, breathe: false, hue: false, speed: 1 },
     time: 0,
     startTime: performance.now(),
-    recording: false
+    recording: false,
+    mode: "motif",                        // "motif" | "escher"
+    edgeStrokes: { left: null, top: null }, // normalized points (-1..1), corner-forced at both ends
+    escherTarget: null                     // "left" | "top" | null — which edge is armed for capture
   };
   const SPIN_DEG_PER_SEC = 16;
   const HUE_DEG_PER_SEC = 36;
+  const ESCHER_GROUPS = ["p1", "p2", "p4"]; // groups with a defined edge-matching rule
+  const CORNER_NORM = { TL: { x: -1, y: -1 }, TR: { x: 1, y: -1 }, BR: { x: 1, y: 1 }, BL: { x: -1, y: 1 } };
+  const EDGE_CORNERS = { left: ["TL", "BL"], top: ["TL", "TR"] };
 
   // ---------- coordinate helpers ----------
   function stageCenter() {
@@ -570,8 +632,105 @@
     ctx.restore();
   }
 
-  function allStrokes() {
+  function activeStrokes() {
     return state.active ? state.strokes.concat([state.active]) : state.strokes;
+  }
+
+  // ---------- Escher edge-matching ----------
+  // For the three groups with a clean, provably-correct edge rule, the user
+  // only ever draws one or two of the cell's four edges by hand; the rest are
+  // derived so the boundary always interlocks with its neighbors exactly.
+  //   p1  (TT):  opposite edges are straight translations of each other.
+  //   p2  (PC):  opposite edges are 180° rotations of each other about the
+  //              cell center — literally the same ROT180 used for tiling.
+  //   p4  (CC):  each edge is the previous edge rotated -90° about the
+  //              corner they share; walking all four closes the loop.
+  // pm/cm/pmm/p6 aren't included: they either need a half-cell asymmetric
+  // domain or a non-square cell shape to state a clean rule, out of scope
+  // for this pass (see BRIEF.md).
+  function rotatePointAbout(p, deg, about) {
+    const rad = deg * Math.PI / 180;
+    const a = Math.cos(rad), b = Math.sin(rad), c = -Math.sin(rad), d = Math.cos(rad);
+    const dx = p.x - about.x, dy = p.y - about.y;
+    return { x: about.x + a * dx + c * dy, y: about.y + b * dx + d * dy };
+  }
+  function rotatePts(points, deg, about) { return points.map((p) => rotatePointAbout(p, deg, about)); }
+  function translatePts(points, dx, dy) { return points.map((p) => ({ x: p.x + dx, y: p.y + dy })); }
+  function reversedPts(points) { return points.slice().reverse(); }
+  function denorm(points, s) { const h = s / 2; return points.map((p) => ({ x: p.x * h, y: p.y * h })); }
+
+  function deriveEscherEdges(s) {
+    if (state.mode !== "escher") return [];
+    const out = [];
+    const wrap = (pts) => ({ type: "pen", points: pts, color: state.color, weight: state.weight });
+    const leftN = state.edgeStrokes.left;
+    const topN = state.edgeStrokes.top;
+    const h = s / 2;
+
+    if (state.group === "p1") {
+      if (leftN) {
+        const left = denorm(leftN, s);
+        out.push(wrap(left), wrap(translatePts(left, s, 0)));
+      }
+      if (topN) {
+        const top = denorm(topN, s);
+        out.push(wrap(top), wrap(translatePts(top, 0, s)));
+      }
+    } else if (state.group === "p2") {
+      const center = { x: 0, y: 0 };
+      if (leftN) {
+        const left = denorm(leftN, s);
+        out.push(wrap(left), wrap(reversedPts(rotatePts(left, 180, center))));
+      }
+      if (topN) {
+        const top = denorm(topN, s);
+        out.push(wrap(top), wrap(reversedPts(rotatePts(top, 180, center))));
+      }
+    } else if (state.group === "p4" && leftN) {
+      const corners = { TL: { x: -h, y: -h }, TR: { x: h, y: -h }, BR: { x: h, y: h } };
+      const left = denorm(leftN, s);
+      const top = rotatePts(left, -90, corners.TL);
+      const right = rotatePts(top, -90, corners.TR);
+      const bottom = rotatePts(right, -90, corners.BR);
+      out.push(wrap(left), wrap(top), wrap(right), wrap(bottom));
+    }
+    return out;
+  }
+
+  // ---------- shared lattice iteration ----------
+  // Used by both render() (drawing to canvas) and exportSVG() (emitting
+  // vector paths), so the two can never drift apart on the actual math.
+  function forEachTileTransform(s, callback) {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const c = stageCenter();
+    const anim = state.animation;
+    const spinRad = anim.spin ? (state.time * SPIN_DEG_PER_SEC * anim.speed * Math.PI / 180) : 0;
+    const Sa = Math.cos(spinRad), Sb = Math.sin(spinRad), Sc = -Math.sin(spinRad), Sd = Math.cos(spinRad);
+    const def = groupDefs(s)[state.group];
+    const maxDist = Math.hypot(w, h) / 2 + s * 1.5;
+    const range = Math.ceil(maxDist / s) + 2;
+
+    for (let n = -range; n <= range; n++) {
+      for (let m = -range; m <= range; m++) {
+        const bx = n * def.t1.x + m * def.t2.x;
+        const by = n * def.t1.y + m * def.t2.y;
+        if (Math.hypot(bx, by) > maxDist) continue;
+
+        for (const op of def.ops) {
+          const offX = bx + op.ex, offY = by + op.ey;
+          // compose spin ∘ op
+          const a = Sa * op.a + Sc * op.b;
+          const b = Sb * op.a + Sd * op.b;
+          const cc = Sa * op.c + Sc * op.d;
+          const d = Sb * op.c + Sd * op.d;
+          const rx = Sa * offX + Sc * offY;
+          const ry = Sb * offX + Sd * offY;
+          const tx = c.x + rx, ty = c.y + ry;
+          if (tx < -s * 1.5 || tx > w + s * 1.5 || ty < -s * 1.5 || ty > h + s * 1.5) continue;
+          callback(a, b, cc, d, tx, ty);
+        }
+      }
+    }
   }
 
   // ---------- render ----------
@@ -590,12 +749,6 @@
       ? state.cellSize * (1 + 0.18 * Math.sin(state.time * 1.3 * anim.speed))
       : state.cellSize;
 
-    // "spin": the whole tiled pattern rotates rigidly around the canvas center.
-    // Composed directly into each op's matrix rather than via ctx.rotate,
-    // since setTransform() replaces (doesn't accumulate onto) the CTM.
-    const spinRad = anim.spin ? (state.time * SPIN_DEG_PER_SEC * anim.speed * Math.PI / 180) : 0;
-    const Sa = Math.cos(spinRad), Sb = Math.sin(spinRad), Sc = -Math.sin(spinRad), Sd = Math.cos(spinRad);
-
     // "hue": cycle the color of every stroke together via a canvas filter
     if (anim.hue) {
       const hueDeg = (state.time * HUE_DEG_PER_SEC * anim.speed) % 360;
@@ -604,36 +757,11 @@
       ctx.filter = "none";
     }
 
-    const def = groupDefs(s)[state.group];
-    const maxDist = Math.hypot(w, h) / 2 + s * 1.5;
-    const range = Math.ceil(maxDist / s) + 2;
-
-    const strokes = allStrokes();
-
-    for (let n = -range; n <= range; n++) {
-      for (let m = -range; m <= range; m++) {
-        const bx = n * def.t1.x + m * def.t2.x;
-        const by = n * def.t1.y + m * def.t2.y;
-        if (Math.hypot(bx, by) > maxDist) continue;
-
-        for (const op of def.ops) {
-          const offX = bx + op.ex;
-          const offY = by + op.ey;
-          // compose spin ∘ op
-          const a = Sa * op.a + Sc * op.b;
-          const b = Sb * op.a + Sd * op.b;
-          const cc = Sa * op.c + Sc * op.d;
-          const d = Sb * op.c + Sd * op.d;
-          const rx = Sa * offX + Sc * offY;
-          const ry = Sb * offX + Sd * offY;
-          const tx = c.x + rx;
-          const ty = c.y + ry;
-          if (tx < -s * 1.5 || tx > w + s * 1.5 || ty < -s * 1.5 || ty > h + s * 1.5) continue;
-          ctx.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * tx, dpr * ty);
-          for (const stroke of strokes) drawStroke(stroke);
-        }
-      }
-    }
+    const strokes = activeStrokes().concat(deriveEscherEdges(s));
+    forEachTileTransform(s, (a, b, cc, d, tx, ty) => {
+      ctx.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * tx, dpr * ty);
+      for (const stroke of strokes) drawStroke(stroke);
+    });
 
     // reset to plain dpr transform for the UI overlay (cell outline)
     ctx.filter = "none";
@@ -690,6 +818,26 @@
     requestRender();
   }
 
+  let capturingEdge = null; // set for the duration of an armed edge drag
+
+  // ---------- edge capture (Escher mode) ----------
+  function finalizeEdgeCapture(target, rawPoints) {
+    const h = state.cellSize / 2;
+    const normPts = rawPoints.map((p) => ({ x: p.x / h, y: p.y / h }));
+    const [keyA, keyB] = EDGE_CORNERS[target];
+    const pts = [CORNER_NORM[keyA], ...normPts, CORNER_NORM[keyB]];
+    state.edgeStrokes[target] = pts;
+    state.escherTarget = null;
+    updateEdgeButtons();
+    requestRender();
+  }
+
+  function updateEdgeButtons() {
+    document.querySelectorAll(".edge-btn").forEach((b) => {
+      b.classList.toggle("armed", b.dataset.edge === state.escherTarget);
+    });
+  }
+
   // ---------- pointer interaction ----------
   let dragStart = null;
   let penPoints = null;
@@ -697,7 +845,12 @@
   canvas.addEventListener("pointerdown", (e) => {
     canvas.setPointerCapture(e.pointerId);
     const p = localFromEvent(e);
-    if (state.tool === "pen") {
+    if (state.mode === "escher" && state.escherTarget) {
+      capturingEdge = state.escherTarget;
+      penPoints = [p];
+      state.active = { type: "pen", points: penPoints, color: state.color, weight: state.weight };
+      requestRender();
+    } else if (state.tool === "pen") {
       penPoints = [p];
       state.active = { type: "pen", points: penPoints, color: state.color, weight: state.weight };
       requestRender();
@@ -717,7 +870,10 @@
   canvas.addEventListener("pointermove", (e) => {
     if (!state.active) return;
     const p = localFromEvent(e);
-    if (state.tool === "pen") {
+    if (capturingEdge) {
+      penPoints.push(p);
+      requestRender();
+    } else if (state.tool === "pen") {
       penPoints.push(p);
       requestRender();
     } else if (state.tool === "line") {
@@ -732,6 +888,15 @@
 
   function endStroke() {
     if (!state.active) return;
+    if (capturingEdge) {
+      const target = capturingEdge;
+      const pts = penPoints;
+      state.active = null;
+      capturingEdge = null;
+      penPoints = null;
+      finalizeEdgeCapture(target, pts);
+      return;
+    }
     const s = state.active;
     if (s.type === "pen" && s.points.length < 2) { state.active = null; requestRender(); return; }
     if (s.type === "line" && Math.hypot(s.x2 - s.x1, s.y2 - s.y1) < 2) { state.active = null; requestRender(); return; }
@@ -745,7 +910,30 @@
   canvas.addEventListener("pointercancel", endStroke);
 
   // ---------- randomize ----------
+  function randomEdgePath(target) {
+    const [keyA, keyB] = EDGE_CORNERS[target];
+    const cA = CORNER_NORM[keyA], cB = CORNER_NORM[keyB];
+    const steps = 4 + Math.floor(Math.random() * 3);
+    const pts = [cA];
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const jitter = 0.3;
+      pts.push({
+        x: cA.x + (cB.x - cA.x) * t + rand(-jitter, jitter),
+        y: cA.y + (cB.y - cA.y) * t + rand(-jitter, jitter)
+      });
+    }
+    pts.push(cB);
+    state.edgeStrokes[target] = pts;
+  }
+
   function randomMotif() {
+    if (state.mode === "escher") {
+      randomEdgePath("left");
+      if (state.group !== "p4") randomEdgePath("top");
+      requestRender();
+      return;
+    }
     if (state.strokes.length) pushHistory();
     const s = state.cellSize;
     const half = s / 2 * 0.82;
@@ -905,7 +1093,142 @@
     }
   }
 
+  // ---------- export: SVG ----------
+  // Reuses forEachTileTransform, so this is guaranteed to match whatever
+  // render() just put on screen (same lattice, same spin angle, same range).
+  // SVG's matrix(a,b,c,d,e,f) uses the identical convention as canvas's
+  // setTransform, so the numbers pass straight through unchanged.
+  function hexToRgb(hex) {
+    hex = hex.replace("#", "");
+    if (hex.length === 3) hex = hex.split("").map((c) => c + c).join("");
+    const num = parseInt(hex, 16);
+    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+  }
+  function rgbToHex(r, g, b) {
+    return "#" + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+  }
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    let h, s, l = (max + min) / 2;
+    if (max === min) { h = s = 0; }
+    else {
+      const dlt = max - min;
+      s = l > 0.5 ? dlt / (2 - max - min) : dlt / (max + min);
+      if (max === r) h = (g - b) / dlt + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / dlt + 2;
+      else h = (r - g) / dlt + 4;
+      h /= 6;
+    }
+    return { h: h * 360, s, l };
+  }
+  function hslToRgb(h, s, l) {
+    h /= 360;
+    let r, g, b;
+    if (s === 0) { r = g = b = l; }
+    else {
+      const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+      };
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const p = 2 * l - q;
+      r = hue2rgb(p, q, h + 1 / 3); g = hue2rgb(p, q, h); b = hue2rgb(p, q, h - 1 / 3);
+    }
+    return { r: r * 255, g: g * 255, b: b * 255 };
+  }
+  function rotateHueHex(hex, deg) {
+    const { r, g, b } = hexToRgb(hex);
+    const hsl = rgbToHsl(r, g, b);
+    hsl.h = ((hsl.h + deg) % 360 + 360) % 360;
+    const rgb = hslToRgb(hsl.h, hsl.s, hsl.l);
+    return rgbToHex(rgb.r, rgb.g, rgb.b);
+  }
+
+  function strokeToSVGColor(color) {
+    const anim = state.animation;
+    if (!anim.hue) return color;
+    const hueDeg = (state.time * HUE_DEG_PER_SEC * anim.speed) % 360;
+    return rotateHueHex(color, hueDeg);
+  }
+
+  function strokeToSVG(stroke) {
+    const color = strokeToSVGColor(stroke.color);
+    const strokeAttr = 'stroke="' + color + '" stroke-width="' + stroke.weight +
+      '" stroke-linecap="round" stroke-linejoin="round" fill="none"';
+    if (stroke.type === "pen") {
+      const pts = stroke.points;
+      if (!pts.length) return "";
+      if (pts.length === 1) {
+        return '<circle cx="' + pts[0].x + '" cy="' + pts[0].y + '" r="' + (stroke.weight / 2) + '" fill="' + color + '"/>';
+      }
+      let d = "M " + pts[0].x + " " + pts[0].y + " ";
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+        d += "Q " + pts[i].x + " " + pts[i].y + " " + mx + " " + my + " ";
+      }
+      d += "L " + pts[pts.length - 1].x + " " + pts[pts.length - 1].y;
+      return '<path d="' + d + '" ' + strokeAttr + "/>";
+    } else if (stroke.type === "line") {
+      return '<line x1="' + stroke.x1 + '" y1="' + stroke.y1 + '" x2="' + stroke.x2 + '" y2="' + stroke.y2 + '" ' + strokeAttr + "/>";
+    } else if (stroke.type === "circle") {
+      return '<circle cx="' + stroke.cx + '" cy="' + stroke.cy + '" r="' + stroke.r + '" ' + strokeAttr + "/>";
+    } else if (stroke.type === "dot") {
+      return '<circle cx="' + stroke.x + '" cy="' + stroke.y + '" r="' + stroke.r + '" fill="' + color + '"/>';
+    }
+    return "";
+  }
+
+  function downloadBlob(text, filename, mime) {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.download = filename;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportSVG() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    const anim = state.animation;
+    const s = anim.breathe
+      ? state.cellSize * (1 + 0.18 * Math.sin(state.time * 1.3 * anim.speed))
+      : state.cellSize;
+    const pal = PALETTES[state.palette];
+    const strokes = activeStrokes().concat(deriveEscherEdges(s));
+    const strokeMarkup = strokes.map(strokeToSVG).join("");
+
+    let groups = "";
+    forEachTileTransform(s, (a, b, cc, d, tx, ty) => {
+      const matrix = "matrix(" + a.toFixed(4) + "," + b.toFixed(4) + "," + cc.toFixed(4) + "," +
+        d.toFixed(4) + "," + tx.toFixed(2) + "," + ty.toFixed(2) + ")";
+      groups += '<g transform="' + matrix + '">' + strokeMarkup + "</g>";
+    });
+
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h +
+      '" viewBox="0 0 ' + w + " " + h + '">' +
+      '<defs><radialGradient id="bg" cx="50%" cy="40%" r="70%">' +
+      '<stop offset="0%" stop-color="' + pal.bgB + '"/>' +
+      '<stop offset="100%" stop-color="' + pal.bgA + '"/></radialGradient></defs>' +
+      '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="url(#bg)"/>' +
+      groups + "</svg>";
+
+    downloadBlob(svg, "kaleidoscope-loom-" + state.group + ".svg", "image/svg+xml");
+  }
+
   // ---------- UI wiring ----------
+  function selectGroup(key) {
+    state.group = key;
+    document.querySelectorAll(".group-btn").forEach((b) => b.classList.toggle("active", b.dataset.group === key));
+    updateEscherSectionVisibility();
+    requestRender();
+  }
+
   const groupGrid = document.getElementById("groupGrid");
   GROUP_ORDER.forEach((key) => {
     const def = groupDefs(100)[key];
@@ -913,11 +1236,7 @@
     btn.className = "group-btn" + (key === state.group ? " active" : "");
     btn.dataset.group = key;
     btn.innerHTML = "<strong>" + def.label + "</strong><span>" + def.desc + "</span>";
-    btn.addEventListener("click", () => {
-      state.group = key;
-      document.querySelectorAll(".group-btn").forEach((b) => b.classList.toggle("active", b.dataset.group === key));
-      requestRender();
-    });
+    btn.addEventListener("click", () => { if (!btn.disabled) selectGroup(key); });
     groupGrid.appendChild(btn);
   });
 
@@ -978,14 +1297,6 @@
     paletteRow.appendChild(btn);
   });
 
-  document.querySelectorAll(".tool-btn").forEach((btn) => {
-    if (btn.dataset.tool === state.tool) btn.classList.add("active");
-    btn.addEventListener("click", () => {
-      state.tool = btn.dataset.tool;
-      document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
-    });
-  });
-
   document.getElementById("weightSlider").addEventListener("input", (e) => {
     state.weight = parseFloat(e.target.value);
   });
@@ -999,6 +1310,43 @@
   document.getElementById("clearBtn").addEventListener("click", clearMotif);
   document.getElementById("randomizeBtn").addEventListener("click", randomMotif);
   document.getElementById("exportBtn").addEventListener("click", exportPNG);
+  document.getElementById("exportSvgBtn").addEventListener("click", exportSVG);
+
+  // ---------- mode + Escher edge UI ----------
+  function updateGroupAvailability() {
+    document.querySelectorAll(".group-btn").forEach((b) => {
+      b.disabled = state.mode === "escher" && ESCHER_GROUPS.indexOf(b.dataset.group) === -1;
+    });
+  }
+  function updateEscherSectionVisibility() {
+    const on = state.mode === "escher";
+    document.getElementById("escherSection").style.display = on ? "" : "none";
+    document.getElementById("edgeTopBtn").style.display = (on && state.group !== "p4") ? "" : "none";
+  }
+  function setMode(mode) {
+    state.mode = mode;
+    state.escherTarget = null;
+    document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    if (mode === "escher" && ESCHER_GROUPS.indexOf(state.group) === -1) selectGroup("p4");
+    updateGroupAvailability();
+    updateEscherSectionVisibility();
+    updateEdgeButtons();
+    requestRender();
+  }
+  document.querySelectorAll(".mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setMode(btn.dataset.mode));
+  });
+  document.querySelectorAll(".edge-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.escherTarget = state.escherTarget === btn.dataset.edge ? null : btn.dataset.edge;
+      updateEdgeButtons();
+    });
+  });
+  document.getElementById("clearEdgesBtn").addEventListener("click", () => {
+    state.edgeStrokes = { left: null, top: null };
+    requestRender();
+  });
+  setMode("motif");
 
   // ---------- animation UI ----------
   const recordBtn = document.getElementById("recordBtn");
