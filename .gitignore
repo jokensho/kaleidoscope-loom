@@ -1,0 +1,11 @@
+# OS and editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Secrets: never commit a real one. Commit .env.example instead.
+.env
+.env.*
+!.env.example
