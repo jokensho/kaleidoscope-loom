@@ -1,3 +1,4 @@
+<!-- convention-check: allow-long, deliberately single-file deliverable: no build step, meant to be opened directly -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -242,16 +243,18 @@
   }
   .mode-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     margin-bottom: 4px;
   }
   .mode-btn {
     flex: 1 1 auto;
+    min-width: 72px;
     background: var(--panel-2);
     border: 1.5px solid transparent;
     border-radius: 9px;
     padding: 8px 6px;
-    font-size: 12.5px;
+    font-size: 11.5px;
     cursor: pointer;
     text-align: center;
   }
@@ -269,6 +272,90 @@
   .edge-btn.armed {
     border-color: var(--accent-2);
     background: #e3e6f5;
+  }
+  .preset-save-row {
+    display: flex;
+    gap: 6px;
+  }
+  .preset-save-row input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    border: 1.5px solid var(--line);
+    border-radius: 9px;
+    padding: 7px 9px;
+    font-size: 12.5px;
+    font-family: inherit;
+    background: var(--panel-2);
+    color: var(--ink);
+  }
+  .preset-save-row input[type="text"]:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  .preset-save-row .action-btn {
+    flex: 0 0 auto;
+    padding: 7px 14px;
+  }
+  .preset-list {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .preset-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--panel-2);
+    border-radius: 9px;
+    padding: 7px 9px;
+  }
+  .preset-row .preset-info {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .preset-row .preset-info strong {
+    display: block;
+    font-size: 12.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .preset-row .preset-info span {
+    display: block;
+    font-size: 10.5px;
+    color: var(--ink-soft);
+  }
+  .preset-row .preset-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .preset-row button {
+    border: none;
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .preset-load-btn {
+    background: var(--ink);
+    color: var(--panel);
+    font-weight: 600;
+  }
+  .preset-delete-btn {
+    background: transparent;
+    color: var(--ink-soft);
+    border: 1px solid var(--line) !important;
+  }
+  .preset-delete-btn:hover { color: #b03434; border-color: #b03434 !important; }
+  .preset-empty {
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    padding: 6px 2px;
   }
   input[type="color"] {
     width: 26px;
@@ -332,7 +419,7 @@
   <div id="stage">
     <div id="title-mark"><strong>Kaleidoscope Loom</strong>draw once, watch it repeat</div>
     <canvas id="loomCanvas"></canvas>
-    <div id="hint">Draw inside the dashed cell. Every mark you make there is echoed across the canvas by the symmetry group you've picked &mdash; try switching groups mid-drawing.</div>
+    <div id="hint">Draw inside the dashed cell. Every mark you make there is echoed across the canvas by the symmetry group you've picked &mdash; try switching groups mid-drawing. Your work autosaves in this browser.</div>
   </div>
 
   <div id="panel">
@@ -344,6 +431,7 @@
       <div class="mode-row" id="modeRow">
         <button class="mode-btn" data-mode="motif">Motif</button>
         <button class="mode-btn" data-mode="escher">Escher edges</button>
+        <button class="mode-btn" data-mode="world">World</button>
       </div>
     </section>
 
@@ -361,6 +449,20 @@
       </div>
       <div class="action-row" style="margin-top:8px;">
         <button class="action-btn secondary" id="clearEdgesBtn">Clear edges</button>
+      </div>
+    </section>
+
+    <section id="worldSection" style="display:none;">
+      <h2>World</h2>
+      <p class="hint-text">A small reaction-diffusion field, seeded from your motif, evolving live inside the cell &mdash; then tiled the same way everything else is. Color comes from the swatch above.</p>
+      <div class="tool-row" id="worldPresetRow">
+        <button class="tool-btn preset-btn" data-preset="coral">Coral</button>
+        <button class="tool-btn preset-btn" data-preset="spots">Spots</button>
+        <button class="tool-btn preset-btn" data-preset="mitosis">Mitosis</button>
+        <button class="tool-btn preset-btn" data-preset="waves">Waves</button>
+      </div>
+      <div class="action-row" style="margin-top:8px;">
+        <button class="action-btn secondary" id="reseedMotifBtn">Reseed from motif</button>
       </div>
     </section>
 
@@ -432,7 +534,17 @@
       <div class="status-text" id="gifStatus">Turn on an animation above to enable GIF recording.</div>
     </section>
 
-    <footer>17 wallpaper groups exist; this is 7 of them (p1, p2, pm, cm, pmm, p4, p6) &mdash; enough to feel the difference between translation, rotation, reflection, and glide.</footer>
+    <section>
+      <h2>Saved patterns</h2>
+      <div class="preset-save-row">
+        <input type="text" id="presetNameInput" placeholder="Name this pattern&hellip;" maxlength="40">
+        <button class="action-btn" id="presetSaveBtn">Save</button>
+      </div>
+      <div class="status-text" id="presetStatus"></div>
+      <div id="presetList" class="preset-list"></div>
+    </section>
+
+    <footer>All 17 wallpaper groups are implemented: p1, p2, pm, pg, cm, pmm, pmg, pgg, cmm, p4, p4m, p4g, p3, p3m1, p31m, p6, p6m. Each one's rotations, mirrors, and glides are checked against the group's own definition, not eyeballed; see the project's README for how.</footer>
   </div>
 </div>
 
@@ -500,8 +612,34 @@
   const REFLECT_X = { a: -1, b: 0, c: 0, d: 1, ex: 0, ey: 0 }; // mirror across vertical line
   const REFLECT_Y = { a: 1, b: 0, c: 0, d: -1, ex: 0, ey: 0 }; // mirror across horizontal line
   const ROT180 = { a: -1, b: 0, c: 0, d: -1, ex: 0, ey: 0 };
+  const DIAG1 = { a: 0, b: 1, c: 1, d: 0, ex: 0, ey: 0 };   // mirror across the y = x diagonal
+  const DIAG2 = { a: 0, b: -1, c: -1, d: 0, ex: 0, ey: 0 }; // mirror across the y = -x diagonal
+
+  // Composes two ops (applies op2 first, then op1), used below to build the
+  // hexagonal groups' mirror sets from a rotation set plus one reflection
+  // instead of hand-copying six or twelve rotated matrices.
+  function composeOps(op1, op2) {
+    return {
+      a: op1.a * op2.a + op1.c * op2.b,
+      b: op1.b * op2.a + op1.d * op2.b,
+      c: op1.a * op2.c + op1.c * op2.d,
+      d: op1.b * op2.c + op1.d * op2.d,
+      ex: op1.a * op2.ex + op1.c * op2.ey + op1.ex,
+      ey: op1.b * op2.ex + op1.d * op2.ey + op1.ey
+    };
+  }
 
   function groupDefs(s) {
+    // p3m1 and p31m share a 3-fold rotation subgroup about the origin but
+    // differ in where the mirror sits relative to that rotation center: in
+    // p3m1 the mirror passes through it (REFLECT_Y, ex=ey=0); in p31m it is
+    // deliberately offset by a third of the hex cell height so the origin's
+    // 3-fold point has no mirror through it at all, only a different,
+    // translation-related 3-fold point does. Verified by
+    // Tools-external check in the queue item's findings, not by eye.
+    const rot3 = [0, 120, 240].map(rot);
+    const rot6 = [0, 60, 120, 180, 240, 300].map(rot);
+    const p31mMirror = { a: 1, b: 0, c: 0, d: -1, ex: 0, ey: s * Math.sqrt(3) / 3 };
     return {
       p1: {
         label: "p1", desc: "pure translation",
@@ -518,30 +656,122 @@
         t1: { x: s, y: 0 }, t2: { x: 0, y: s },
         ops: [ID, REFLECT_X]
       },
+      pg: {
+        label: "pg", desc: "glide reflection only",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        // A glide with no mirror: reflect y, then slide half a cell along the
+        // mirror's own axis. Squares to a full lattice translation (s, 0),
+        // not to identity, which is exactly what keeps it a glide and not a
+        // disguised mirror; see the queue item's findings for the check.
+        ops: [ID, { a: 1, b: 0, c: 0, d: -1, ex: s / 2, ey: 0 }]
+      },
       cm: {
         label: "cm", desc: "glide reflection",
         t1: { x: s, y: 0 }, t2: { x: 0, y: s },
         ops: [ID, { a: -1, b: 0, c: 0, d: 1, ex: 0, ey: s / 2 }]
+      },
+      pmg: {
+        label: "pmg", desc: "mirror + glide, 2-fold",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        ops: [
+          ID, ROT180,
+          { a: -1, b: 0, c: 0, d: 1, ex: s / 2, ey: 0 }, // true mirror, vertical
+          { a: 1, b: 0, c: 0, d: -1, ex: s / 2, ey: 0 }   // glide, horizontal, no mirror ever
+        ]
+      },
+      pgg: {
+        label: "pgg", desc: "two glide axes, 2-fold",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        // Both reflections carry a half-cell offset in BOTH x and y (unlike
+        // pmg's single-axis offsets), which is what pushes both of them past
+        // the mirror condition into pure glides: no mirror line anywhere in
+        // this group, only the 2-fold rotation and the two glides.
+        ops: [
+          ID, ROT180,
+          { a: -1, b: 0, c: 0, d: 1, ex: s / 2, ey: s / 2 },
+          { a: 1, b: 0, c: 0, d: -1, ex: s / 2, ey: s / 2 }
+        ]
       },
       pmm: {
         label: "pmm", desc: "two mirror axes",
         t1: { x: s, y: 0 }, t2: { x: 0, y: s },
         ops: [ID, REFLECT_X, REFLECT_Y, ROT180]
       },
+      cmm: {
+        label: "cmm", desc: "two mirrors + glide, 2-fold",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        // pmm's four ops, plus the same four again shifted by the centering
+        // point (s/2, s/2), the same trick cm above uses for its one glide.
+        // The shifted identity and 180 are just off-center copies of what's
+        // already there; the shifted reflections are genuine new glides.
+        ops: [
+          ID, ROT180, REFLECT_X, REFLECT_Y,
+          { a: 1, b: 0, c: 0, d: 1, ex: s / 2, ey: s / 2 },
+          { a: -1, b: 0, c: 0, d: -1, ex: s / 2, ey: s / 2 },
+          { a: -1, b: 0, c: 0, d: 1, ex: s / 2, ey: s / 2 },
+          { a: 1, b: 0, c: 0, d: -1, ex: s / 2, ey: s / 2 }
+        ]
+      },
       p4: {
         label: "p4", desc: "4-fold rotation",
         t1: { x: s, y: 0 }, t2: { x: 0, y: s },
         ops: [rot(0), rot(90), rot(180), rot(270)]
       },
+      p4m: {
+        label: "p4m", desc: "4-fold + full mirrors",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        // All four mirror directions (axis-aligned and both diagonals) pass
+        // through the same 4-fold center as the rotations.
+        ops: [rot(0), rot(90), rot(180), rot(270), REFLECT_X, REFLECT_Y, DIAG1, DIAG2]
+      },
+      p4g: {
+        label: "p4g", desc: "4-fold + diagonal mirrors",
+        t1: { x: s, y: 0 }, t2: { x: 0, y: s },
+        // Same rotations as p4m, but every reflection carries the (s/2, s/2)
+        // centering offset. That pushes the axis-aligned pair into pure
+        // glides (no mirror through the 4-fold center, unlike p4m) while the
+        // diagonal pair remains genuine mirrors, just not centered on that
+        // same rotation point.
+        ops: [
+          rot(0), rot(90), rot(180), rot(270),
+          { a: -1, b: 0, c: 0, d: 1, ex: s / 2, ey: s / 2 },
+          { a: 1, b: 0, c: 0, d: -1, ex: s / 2, ey: s / 2 },
+          { a: 0, b: 1, c: 1, d: 0, ex: s / 2, ey: s / 2 },
+          { a: 0, b: -1, c: -1, d: 0, ex: s / 2, ey: s / 2 }
+        ]
+      },
+      p3: {
+        label: "p3", desc: "3-fold rotation",
+        t1: { x: s, y: 0 }, t2: { x: s / 2, y: s * Math.sqrt(3) / 2 },
+        ops: rot3
+      },
+      p3m1: {
+        label: "p3m1", desc: "3-fold, mirror on center",
+        t1: { x: s, y: 0 }, t2: { x: s / 2, y: s * Math.sqrt(3) / 2 },
+        ops: rot3.concat(rot3.map((r) => composeOps(REFLECT_Y, r)))
+      },
+      p31m: {
+        label: "p31m", desc: "3-fold, mirror off center",
+        t1: { x: s, y: 0 }, t2: { x: s / 2, y: s * Math.sqrt(3) / 2 },
+        ops: rot3.concat(rot3.map((r) => composeOps(p31mMirror, r)))
+      },
       p6: {
         label: "p6", desc: "6-fold rotation",
         t1: { x: s, y: 0 }, t2: { x: s / 2, y: s * Math.sqrt(3) / 2 },
         ops: [rot(0), rot(60), rot(120), rot(180), rot(240), rot(300)]
+      },
+      p6m: {
+        label: "p6m", desc: "6-fold + full mirrors",
+        t1: { x: s, y: 0 }, t2: { x: s / 2, y: s * Math.sqrt(3) / 2 },
+        ops: rot6.concat(rot6.map((r) => composeOps(REFLECT_Y, r)))
       }
     };
   }
 
-  const GROUP_ORDER = ["p1", "p2", "pm", "cm", "pmm", "p4", "p6"];
+  // Standard IUCr plane-group numbering (1-17), not the order the groups
+  // were added in, so the panel reads the same way a reference table would.
+  const GROUP_ORDER = ["p1", "p2", "pm", "pg", "cm", "pmm", "pmg", "pgg", "cmm",
+    "p4", "p4m", "p4g", "p3", "p3m1", "p31m", "p6", "p6m"];
 
   // ---------- app state ----------
   const state = {
@@ -559,15 +789,79 @@
     time: 0,
     startTime: performance.now(),
     recording: false,
-    mode: "motif",                        // "motif" | "escher"
+    mode: "motif",                        // "motif" | "escher" | "world"
     edgeStrokes: { left: null, top: null }, // normalized points (-1..1), corner-forced at both ends
-    escherTarget: null                     // "left" | "top" | null — which edge is armed for capture
+    escherTarget: null,                    // "left" | "top" | null — which edge is armed for capture
+    worldPreset: "coral"
   };
   const SPIN_DEG_PER_SEC = 16;
   const HUE_DEG_PER_SEC = 36;
   const ESCHER_GROUPS = ["p1", "p2", "p4"]; // groups with a defined edge-matching rule
   const CORNER_NORM = { TL: { x: -1, y: -1 }, TR: { x: 1, y: -1 }, BR: { x: 1, y: 1 }, BL: { x: -1, y: 1 } };
   const EDGE_CORNERS = { left: ["TL", "BL"], top: ["TL", "TR"] };
+
+  // ---------- autosave ----------
+  // Fires locally, no server, nothing leaves the browser. Debounced so a
+  // freehand drag doesn't hit localStorage on every pointermove.
+  const SAVE_KEY = "kaleidoscope-loom-autosave-v1";
+  let saveTimer = null;
+  function scheduleSave() {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveState, 600);
+  }
+  function saveState() {
+    try {
+      const payload = {
+        v: 1,
+        group: state.group,
+        cellSize: state.cellSize,
+        palette: state.palette,
+        mode: state.mode,
+        worldPreset: state.worldPreset,
+        strokes: state.strokes,
+        edgeStrokes: state.edgeStrokes
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    } catch (e) { /* storage full or unavailable — fail silently, drawing still works */ }
+  }
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const p = JSON.parse(raw);
+      if (!p || p.v !== 1) return false;
+      if (p.group) state.group = p.group;
+      if (p.cellSize) state.cellSize = p.cellSize;
+      if (p.palette && PALETTES[p.palette]) state.palette = p.palette;
+      if (p.mode) state.mode = p.mode;
+      if (p.worldPreset) state.worldPreset = p.worldPreset;
+      state.strokes = Array.isArray(p.strokes) ? p.strokes : [];
+      state.edgeStrokes = p.edgeStrokes || { left: null, top: null };
+      return true;
+    } catch (e) { return false; }
+  }
+  const restoredFromSave = loadState();
+
+  // ---------- named presets ----------
+  // Separate from autosave: autosave is one silent slot that always tracks
+  // "whatever's open right now." Presets are an explicit, named, unlimited
+  // gallery — save a design deliberately, keep working in a different
+  // direction, come back to any of them later. Same storage mechanism, a
+  // different key, and no live World-mode field data (see saveCurrentAsPreset).
+  const PRESETS_KEY = "kaleidoscope-loom-presets-v1";
+  function loadPresetList() {
+    try {
+      const raw = localStorage.getItem(PRESETS_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+  function savePresetList(list) {
+    try {
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) { return false; }
+  }
 
   // ---------- coordinate helpers ----------
   function stageCenter() {
@@ -697,6 +991,159 @@
     return out;
   }
 
+  // ---------- World mode: reaction-diffusion ----------
+  // A Gray-Scott system on a small toroidal grid (wraps at the edges, which
+  // is exactly what a field meant to repeat by translation should do). Seeded
+  // from a rasterized copy of the current motif so "World" reads as "bring
+  // what you drew to life" rather than a disconnected simulation toy.
+  const RD_N = 96;
+  const RD_PRESETS = {
+    coral: { f: 0.0545, k: 0.062, label: "Coral" },
+    spots: { f: 0.026, k: 0.053, label: "Spots" },
+    mitosis: { f: 0.028, k: 0.057, label: "Mitosis" },
+    waves: { f: 0.014, k: 0.054, label: "Waves" }
+  };
+  let gridU = new Float32Array(RD_N * RD_N);
+  let gridV = new Float32Array(RD_N * RD_N);
+  let gridU2 = new Float32Array(RD_N * RD_N);
+  let gridV2 = new Float32Array(RD_N * RD_N);
+  const worldCanvas = document.createElement("canvas");
+  worldCanvas.width = RD_N;
+  worldCanvas.height = RD_N;
+  const worldCtx = worldCanvas.getContext("2d");
+  const worldImageData = worldCtx.createImageData(RD_N, RD_N);
+
+  function resetWorldGrid() {
+    gridU.fill(1); gridV.fill(0);
+    gridU2.fill(1); gridV2.fill(0);
+  }
+
+  function seedBlob(cx, cy, r) {
+    const N = RD_N;
+    for (let y = -r; y <= r; y++) {
+      for (let x = -r; x <= r; x++) {
+        if (x * x + y * y > r * r) continue;
+        const gx = ((cx + x) % N + N) % N, gy = ((cy + y) % N + N) % N;
+        const i = gy * N + gx;
+        gridV[i] = 1; gridU[i] = 0.5;
+      }
+    }
+  }
+
+  function seedWorldRandom() {
+    resetWorldGrid();
+    const blobs = 3 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < blobs; i++) {
+      seedBlob(Math.floor(Math.random() * RD_N), Math.floor(Math.random() * RD_N), 3 + Math.floor(Math.random() * 4));
+    }
+  }
+
+  function drawMaskStroke(mctx, stroke) {
+    mctx.beginPath();
+    if (stroke.type === "pen") {
+      const pts = stroke.points;
+      if (!pts.length) return;
+      mctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) mctx.lineTo(pts[i].x, pts[i].y);
+      mctx.stroke();
+    } else if (stroke.type === "line") {
+      mctx.moveTo(stroke.x1, stroke.y1);
+      mctx.lineTo(stroke.x2, stroke.y2);
+      mctx.stroke();
+    } else if (stroke.type === "circle") {
+      mctx.arc(stroke.cx, stroke.cy, stroke.r, 0, Math.PI * 2);
+      mctx.stroke();
+    } else if (stroke.type === "dot") {
+      mctx.arc(stroke.x, stroke.y, stroke.r, 0, Math.PI * 2);
+      mctx.fill();
+    }
+  }
+
+  function seedWorldFromMotif() {
+    resetWorldGrid();
+    if (!state.strokes.length) { seedWorldRandom(); return; }
+    const maskCanvas = document.createElement("canvas");
+    maskCanvas.width = RD_N; maskCanvas.height = RD_N;
+    const mctx = maskCanvas.getContext("2d");
+    mctx.fillStyle = "#000";
+    mctx.fillRect(0, 0, RD_N, RD_N);
+    mctx.strokeStyle = "#fff";
+    mctx.fillStyle = "#fff";
+    mctx.lineCap = "round";
+    mctx.lineJoin = "round";
+    const scale = RD_N / state.cellSize;
+    mctx.setTransform(scale, 0, 0, scale, RD_N / 2, RD_N / 2);
+    mctx.lineWidth = Math.max(2 / scale, state.weight);
+    for (const stroke of state.strokes) drawMaskStroke(mctx, stroke);
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    const img = mctx.getImageData(0, 0, RD_N, RD_N).data;
+    for (let i = 0; i < RD_N * RD_N; i++) {
+      if (img[i * 4] > 40) { gridV[i] = 0.6; gridU[i] = 0.35; }
+    }
+  }
+
+  function stepWorld(substeps) {
+    const preset = RD_PRESETS[state.worldPreset] || RD_PRESETS.coral;
+    const f = preset.f, k = preset.k;
+    // Du/Dv paired to the plain (unweighted) 4-neighbor Laplacian below, not
+    // the weighted-kernel convention (Du=1, Dv=0.5) seen in some references —
+    // those two conventions are not interchangeable. For an explicit-Euler
+    // 2D diffusion step on a unit grid, stability needs D*dt <= 0.25; these
+    // values sit comfortably under that, which the 1.0/0.5 pairing did not
+    // (it diverged to NaN within a couple hundred steps, rendering as black).
+    const Du = 0.16, Dv = 0.08, dt = 1.0;
+    const N = RD_N;
+    for (let s = 0; s < substeps; s++) {
+      for (let y = 0; y < N; y++) {
+        const yUp = ((y - 1 + N) % N) * N;
+        const yDn = ((y + 1) % N) * N;
+        const yRow = y * N;
+        for (let x = 0; x < N; x++) {
+          const xL = (x - 1 + N) % N;
+          const xR = (x + 1) % N;
+          const i = yRow + x;
+          const u = gridU[i], v = gridV[i];
+          const lapU = gridU[yRow + xL] + gridU[yRow + xR] + gridU[yUp + x] + gridU[yDn + x] - 4 * u;
+          const lapV = gridV[yRow + xL] + gridV[yRow + xR] + gridV[yUp + x] + gridV[yDn + x] - 4 * v;
+          const uvv = u * v * v;
+          let nu = u + (Du * lapU - uvv + f * (1 - u)) * dt;
+          let nv = v + (Dv * lapV + uvv - (f + k) * v) * dt;
+          // Defense in depth: clamp to a safe range so a future parameter
+          // change (a preset, a hand-edited f/k) degrades gracefully into a
+          // flat field instead of a silent NaN-to-black crash.
+          if (!(nu >= -0.2)) nu = -0.2; else if (nu > 1.2) nu = 1.2;
+          if (!(nv >= -0.2)) nv = -0.2; else if (nv > 1.2) nv = 1.2;
+          gridU2[i] = nu;
+          gridV2[i] = nv;
+        }
+      }
+      let tmp = gridU; gridU = gridU2; gridU2 = tmp;
+      tmp = gridV; gridV = gridV2; gridV2 = tmp;
+    }
+  }
+
+  // A stable Gray-Scott field realistically peaks around V≈0.3–0.4, never
+  // near 1.0 — mapping color linearly against the full [0,1] range left even
+  // the liveliest part of the pattern looking washed out. Stretched against
+  // a calibrated ceiling instead, so the pattern's actual peak reads as full
+  // color rather than a third of the way there.
+  const RD_COLOR_CEILING = 0.4;
+  function renderWorldTexture() {
+    const pal = PALETTES[state.palette];
+    const low = hexToRgb(pal.bgA);
+    const high = hexToRgb(state.color);
+    const data = worldImageData.data;
+    for (let i = 0; i < RD_N * RD_N; i++) {
+      const t = Math.max(0, Math.min(1, gridV[i] / RD_COLOR_CEILING));
+      const o = i * 4;
+      data[o] = low.r + (high.r - low.r) * t;
+      data[o + 1] = low.g + (high.g - low.g) * t;
+      data[o + 2] = low.b + (high.b - low.b) * t;
+      data[o + 3] = 255;
+    }
+    worldCtx.putImageData(worldImageData, 0, 0);
+  }
+
   // ---------- shared lattice iteration ----------
   // Used by both render() (drawing to canvas) and exportSVG() (emitting
   // vector paths), so the two can never drift apart on the actual math.
@@ -757,11 +1204,19 @@
       ctx.filter = "none";
     }
 
-    const strokes = activeStrokes().concat(deriveEscherEdges(s));
-    forEachTileTransform(s, (a, b, cc, d, tx, ty) => {
-      ctx.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * tx, dpr * ty);
-      for (const stroke of strokes) drawStroke(stroke);
-    });
+    if (state.mode === "world") {
+      renderWorldTexture();
+      forEachTileTransform(s, (a, b, cc, d, tx, ty) => {
+        ctx.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * tx, dpr * ty);
+        ctx.drawImage(worldCanvas, -s / 2, -s / 2, s, s);
+      });
+    } else {
+      const strokes = activeStrokes().concat(deriveEscherEdges(s));
+      forEachTileTransform(s, (a, b, cc, d, tx, ty) => {
+        ctx.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * tx, dpr * ty);
+        for (const stroke of strokes) drawStroke(stroke);
+      });
+    }
 
     // reset to plain dpr transform for the UI overlay (cell outline)
     ctx.filter = "none";
@@ -779,13 +1234,16 @@
 
   function requestRender() {
     state.dirty = true;
+    scheduleSave();
   }
 
   function loop() {
     const anim = state.animation;
-    const animating = anim.spin || anim.breathe || anim.hue;
+    const isWorld = state.mode === "world";
+    const animating = anim.spin || anim.breathe || anim.hue || isWorld;
     if (animating || state.recording) {
       state.time = (performance.now() - state.startTime) / 1000;
+      if (isWorld) stepWorld(Math.round(3 * anim.speed) || 1);
       render();
     } else if (state.dirty) {
       render();
@@ -794,8 +1252,10 @@
   }
 
   // ---------- history ----------
+  // One shared stack for both motif strokes and Escher edge strokes, so Undo
+  // works the same way regardless of which mode made the last change.
   function pushHistory() {
-    state.history.push(JSON.stringify(state.strokes));
+    state.history.push(JSON.stringify({ strokes: state.strokes, edgeStrokes: state.edgeStrokes }));
     if (state.history.length > 60) state.history.shift();
   }
 
@@ -808,7 +1268,9 @@
 
   function undo() {
     if (!state.history.length) return;
-    state.strokes = JSON.parse(state.history.pop());
+    const snap = JSON.parse(state.history.pop());
+    state.strokes = snap.strokes;
+    state.edgeStrokes = snap.edgeStrokes;
     requestRender();
   }
 
@@ -822,6 +1284,7 @@
 
   // ---------- edge capture (Escher mode) ----------
   function finalizeEdgeCapture(target, rawPoints) {
+    pushHistory();
     const h = state.cellSize / 2;
     const normPts = rawPoints.map((p) => ({ x: p.x / h, y: p.y / h }));
     const [keyA, keyB] = EDGE_CORNERS[target];
@@ -928,7 +1391,14 @@
   }
 
   function randomMotif() {
+    if (state.mode === "world") {
+      seedWorldRandom();
+      worldSeeded = true;
+      requestRender();
+      return;
+    }
     if (state.mode === "escher") {
+      pushHistory();
       randomEdgePath("left");
       if (state.group !== "p4") randomEdgePath("top");
       requestRender();
@@ -1200,21 +1670,40 @@
       ? state.cellSize * (1 + 0.18 * Math.sin(state.time * 1.3 * anim.speed))
       : state.cellSize;
     const pal = PALETTES[state.palette];
-    const strokes = activeStrokes().concat(deriveEscherEdges(s));
-    const strokeMarkup = strokes.map(strokeToSVG).join("");
 
-    let groups = "";
-    forEachTileTransform(s, (a, b, cc, d, tx, ty) => {
-      const matrix = "matrix(" + a.toFixed(4) + "," + b.toFixed(4) + "," + cc.toFixed(4) + "," +
-        d.toFixed(4) + "," + tx.toFixed(2) + "," + ty.toFixed(2) + ")";
-      groups += '<g transform="' + matrix + '">' + strokeMarkup + "</g>";
-    });
-
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h +
-      '" viewBox="0 0 ' + w + " " + h + '">' +
-      '<defs><radialGradient id="bg" cx="50%" cy="40%" r="70%">' +
+    let defs = '<radialGradient id="bg" cx="50%" cy="40%" r="70%">' +
       '<stop offset="0%" stop-color="' + pal.bgB + '"/>' +
-      '<stop offset="100%" stop-color="' + pal.bgA + '"/></radialGradient></defs>' +
+      '<stop offset="100%" stop-color="' + pal.bgA + '"/></radialGradient>';
+    let groups = "";
+
+    if (state.mode === "world") {
+      // Raster field, not vector strokes — embedded once via <defs>, then
+      // reused per tile with <use>, so the data URI isn't repeated hundreds
+      // of times over. Still a real, honest SVG file; just not scalable
+      // vector data underneath, because the source isn't vector data either.
+      renderWorldTexture();
+      const dataUrl = worldCanvas.toDataURL("image/png");
+      defs += '<image id="rdTex" href="' + dataUrl + '" x="0" y="0" width="' + RD_N + '" height="' + RD_N + '"/>';
+      const sc = s / RD_N;
+      forEachTileTransform(s, (a, b, cc, d, tx, ty) => {
+        const matrix = "matrix(" + a.toFixed(4) + "," + b.toFixed(4) + "," + cc.toFixed(4) + "," +
+          d.toFixed(4) + "," + tx.toFixed(2) + "," + ty.toFixed(2) + ")";
+        groups += '<use href="#rdTex" transform="' + matrix + ' scale(' + sc.toFixed(4) + ') translate(' +
+          (-RD_N / 2) + "," + (-RD_N / 2) + ')"/>';
+      });
+    } else {
+      const strokes = activeStrokes().concat(deriveEscherEdges(s));
+      const strokeMarkup = strokes.map(strokeToSVG).join("");
+      forEachTileTransform(s, (a, b, cc, d, tx, ty) => {
+        const matrix = "matrix(" + a.toFixed(4) + "," + b.toFixed(4) + "," + cc.toFixed(4) + "," +
+          d.toFixed(4) + "," + tx.toFixed(2) + "," + ty.toFixed(2) + ")";
+        groups += '<g transform="' + matrix + '">' + strokeMarkup + "</g>";
+      });
+    }
+
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + w +
+      '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '">' +
+      "<defs>" + defs + "</defs>" +
       '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="url(#bg)"/>' +
       groups + "</svg>";
 
@@ -1240,11 +1729,11 @@
     groupGrid.appendChild(btn);
   });
 
-  document.querySelectorAll(".tool-btn").forEach((btn) => {
+  document.querySelectorAll("#toolRow .tool-btn").forEach((btn) => {
     if (btn.dataset.tool === state.tool) btn.classList.add("active");
     btn.addEventListener("click", () => {
       state.tool = btn.dataset.tool;
-      document.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll("#toolRow .tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
     });
   });
 
@@ -1322,12 +1811,16 @@
     const on = state.mode === "escher";
     document.getElementById("escherSection").style.display = on ? "" : "none";
     document.getElementById("edgeTopBtn").style.display = (on && state.group !== "p4") ? "" : "none";
+    document.getElementById("worldSection").style.display = state.mode === "world" ? "" : "none";
   }
+  let worldSeeded = false; // tracks UI-driven entry into World mode, independent of any restored state.mode
   function setMode(mode) {
     state.mode = mode;
     state.escherTarget = null;
     document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
     if (mode === "escher" && ESCHER_GROUPS.indexOf(state.group) === -1) selectGroup("p4");
+    if (mode === "world" && !worldSeeded) { seedWorldFromMotif(); worldSeeded = true; }
+    if (mode !== "world") worldSeeded = false;
     updateGroupAvailability();
     updateEscherSectionVisibility();
     updateEdgeButtons();
@@ -1343,10 +1836,23 @@
     });
   });
   document.getElementById("clearEdgesBtn").addEventListener("click", () => {
+    if (state.edgeStrokes.left || state.edgeStrokes.top) pushHistory();
     state.edgeStrokes = { left: null, top: null };
     requestRender();
   });
-  setMode("motif");
+  document.querySelectorAll("#worldPresetRow .tool-btn").forEach((btn) => {
+    if (btn.dataset.preset === state.worldPreset) btn.classList.add("active");
+    btn.addEventListener("click", () => {
+      state.worldPreset = btn.dataset.preset;
+      document.querySelectorAll("#worldPresetRow .tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      requestRender();
+    });
+  });
+  document.getElementById("reseedMotifBtn").addEventListener("click", () => {
+    seedWorldFromMotif();
+    worldSeeded = true;
+    requestRender();
+  });
 
   // ---------- animation UI ----------
   const recordBtn = document.getElementById("recordBtn");
@@ -1373,13 +1879,126 @@
   });
   recordBtn.addEventListener("click", recordGif);
 
+  // ---------- named preset UI ----------
+  function formatPresetDate(ts) {
+    const d = new Date(ts);
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " +
+      d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+  function setPresetStatus(text) {
+    document.getElementById("presetStatus").textContent = text;
+  }
+  function renderPresetList() {
+    const list = loadPresetList().slice().sort((a, b) => b.savedAt - a.savedAt);
+    const container = document.getElementById("presetList");
+    container.innerHTML = "";
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "preset-empty";
+      empty.textContent = "No saved patterns yet — name one above to keep it.";
+      container.appendChild(empty);
+      return;
+    }
+    list.forEach((p) => {
+      const row = document.createElement("div");
+      row.className = "preset-row";
+
+      const info = document.createElement("div");
+      info.className = "preset-info";
+      const title = document.createElement("strong");
+      title.textContent = p.name;
+      const meta = document.createElement("span");
+      const groupLabel = (p.group || "").toUpperCase();
+      const paletteLabel = PALETTES[p.palette] ? PALETTES[p.palette].label : p.palette;
+      const modeLabel = p.mode === "world" ? "World" : p.mode === "escher" ? "Escher" : "Motif";
+      meta.textContent = groupLabel + " · " + paletteLabel + " · " + modeLabel + " · " + formatPresetDate(p.savedAt);
+      info.appendChild(title);
+      info.appendChild(meta);
+
+      const actions = document.createElement("div");
+      actions.className = "preset-actions";
+      const loadBtn = document.createElement("button");
+      loadBtn.className = "preset-load-btn";
+      loadBtn.textContent = "Load";
+      loadBtn.addEventListener("click", () => applyPreset(p.id));
+      const delBtn = document.createElement("button");
+      delBtn.className = "preset-delete-btn";
+      delBtn.textContent = "✕";
+      delBtn.title = "Delete";
+      delBtn.addEventListener("click", () => {
+        savePresetList(loadPresetList().filter((x) => x.id !== p.id));
+        renderPresetList();
+        setPresetStatus('Deleted "' + p.name + '".');
+      });
+      actions.appendChild(loadBtn);
+      actions.appendChild(delBtn);
+
+      row.appendChild(info);
+      row.appendChild(actions);
+      container.appendChild(row);
+    });
+  }
+  function saveCurrentAsPreset() {
+    const input = document.getElementById("presetNameInput");
+    const list = loadPresetList();
+    const name = input.value.trim() || ("Untitled " + (list.length + 1));
+    const preset = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      name,
+      savedAt: Date.now(),
+      group: state.group,
+      cellSize: state.cellSize,
+      palette: state.palette,
+      mode: state.mode,
+      worldPreset: state.worldPreset,
+      strokes: state.strokes,
+      edgeStrokes: state.edgeStrokes
+    };
+    list.push(preset);
+    if (savePresetList(list)) {
+      input.value = "";
+      setPresetStatus('Saved "' + name + '".');
+      renderPresetList();
+    } else {
+      setPresetStatus("Couldn't save — local storage might be full.");
+    }
+  }
+  function applyPreset(id) {
+    const preset = loadPresetList().find((p) => p.id === id);
+    if (!preset) return;
+    pushHistory();
+    state.strokes = preset.strokes || [];
+    state.edgeStrokes = preset.edgeStrokes || { left: null, top: null };
+    state.cellSize = preset.cellSize || state.cellSize;
+    document.getElementById("cellSlider").value = state.cellSize;
+    applyPalette(PALETTES[preset.palette] ? preset.palette : state.palette);
+    if (GROUP_ORDER.indexOf(preset.group) !== -1) selectGroup(preset.group);
+    if (preset.worldPreset && RD_PRESETS[preset.worldPreset]) {
+      state.worldPreset = preset.worldPreset;
+      document.querySelectorAll("#worldPresetRow .tool-btn").forEach((b) =>
+        b.classList.toggle("active", b.dataset.preset === state.worldPreset));
+    }
+    worldSeeded = false; // force a fresh reseed from this preset's motif if it's a World-mode preset
+    setMode(preset.mode || "motif");
+    requestRender();
+    setPresetStatus('Loaded "' + preset.name + '".');
+  }
+  document.getElementById("presetSaveBtn").addEventListener("click", saveCurrentAsPreset);
+  document.getElementById("presetNameInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") saveCurrentAsPreset();
+  });
+  renderPresetList();
+
   window.addEventListener("resize", () => { sizeCanvas(); sizeGifCanvas(); });
 
   // ---------- init ----------
+  const restoredHasContent = restoredFromSave &&
+    (state.strokes.length || state.edgeStrokes.left || state.edgeStrokes.top);
   sizeCanvas();
   sizeGifCanvas();
   applyPalette(state.palette);
-  randomMotif();
+  setMode(state.mode);
+  if (!restoredHasContent) randomMotif();
   loop();
 })();
 </script>
