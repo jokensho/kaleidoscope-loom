@@ -185,7 +185,10 @@ const EXPECT = {
   p2: { rotOrders: [1, 2], minMirror: 0, maxMirror: 0, minGlide: 0, maxGlide: 0 },
   pm: { rotOrders: [1], minMirror: 1, minGlide: 0, maxGlide: 0, originOnMirror: true },
   pg: { rotOrders: [1], minMirror: 0, maxMirror: 0, minGlide: 1, originOnMirror: false },
-  cm: { rotOrders: [1], minGlide: 1 }, // see findings note: shipped cm has no true mirror, only glide
+  // The textbook definition. cm has mirrors AND glides. The shipped cm has a
+  // glide only, a known defect (README), so this row fails until it is fixed;
+  // it was relaxed to match the implementation once, which hid the defect.
+  cm: { rotOrders: [1], minMirror: 1, minGlide: 1 },
   pmm: { rotOrders: [1, 2], minMirror: 1, maxGlide: 0, originOnMirror: true },
   pmg: { rotOrders: [1, 2], minMirror: 1, minGlide: 1 },
   pgg: { rotOrders: [1, 2], minMirror: 0, maxMirror: 0, minGlide: 1, originOnMirror: false },

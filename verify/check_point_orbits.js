@@ -114,7 +114,9 @@ function main() {
     p2: { rot: [90], mirror: [{ p: { x: 0, y: 0 }, deg: 0 }] },
     pm: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }] }, // no perpendicular mirror
     pg: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }, { p: { x: 0, y: 0 }, deg: 90 }] },
-    cm: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }, { p: { x: 0, y: 0 }, deg: 90 }] },
+    // cm deliberately carries no forbidden mirror: a true cm HAS one, and
+    // forbidding it here encoded the shipped defect as the specification.
+    cm: {},
     pmg: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }] }, // glide direction has no mirror
     pgg: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }, { p: { x: 0, y: 0 }, deg: 90 }] },
     p4: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }, { p: { x: 0, y: 0 }, deg: 45 }] },
