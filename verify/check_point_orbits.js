@@ -94,7 +94,7 @@ function main() {
     p2: { rot: [180], mirror: [], glide: [] },
     pm: { rot: [], mirror: [{ p: { x: 0, y: 0 }, deg: 90 }], glide: [] }, // REFLECT_X: line is the y-axis (dir 90deg)
     pg: { rot: [], mirror: [], glide: [{ p: { x: 0, y: 0 }, deg: 0, t: { x: S / 2, y: 0 } }] },
-    cm: { rot: [], mirror: [], glide: [{ p: { x: 0, y: 0 }, deg: 90, t: { x: 0, y: S / 2 } }] },
+    cm: { rot: [], mirror: [{ p: { x: 0, y: 0 }, deg: 90 }], glide: [{ p: { x: S / 4, y: 0 }, deg: 90, t: { x: 0, y: S / 2 } }] },
     pmm: { rot: [180], mirror: [{ p: { x: 0, y: 0 }, deg: 90 }, { p: { x: 0, y: 0 }, deg: 0 }], glide: [] },
     pmg: { rot: [180], mirror: [{ p: { x: S / 4, y: 0 }, deg: 90 }], glide: [{ p: { x: 0, y: 0 }, deg: 0, t: { x: S / 2, y: 0 } }] },
     pgg: { rot: [180], mirror: [], glide: [{ p: { x: 0, y: 0 }, deg: 90, t: { x: S / 2, y: S / 2 } }] },
@@ -114,9 +114,9 @@ function main() {
     p2: { rot: [90], mirror: [{ p: { x: 0, y: 0 }, deg: 0 }] },
     pm: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }] }, // no perpendicular mirror
     pg: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }, { p: { x: 0, y: 0 }, deg: 90 }] },
-    // cm deliberately carries no forbidden mirror: a true cm HAS one, and
-    // forbidding it here encoded the shipped defect as the specification.
-    cm: {},
+    // cm has one mirror direction only; a horizontal mirror or a 2-fold
+    // rotation would make it cmm.
+    cm: { rot: [180], mirror: [{ p: { x: 0, y: 0 }, deg: 0 }] },
     pmg: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }] }, // glide direction has no mirror
     pgg: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }, { p: { x: 0, y: 0 }, deg: 90 }] },
     p4: { mirror: [{ p: { x: 0, y: 0 }, deg: 0 }, { p: { x: 0, y: 0 }, deg: 45 }] },
