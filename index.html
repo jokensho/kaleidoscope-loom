@@ -666,9 +666,18 @@
         ops: [ID, { a: 1, b: 0, c: 0, d: -1, ex: s / 2, ey: 0 }]
       },
       cm: {
-        label: "cm", desc: "glide reflection",
+        label: "cm", desc: "mirror + parallel glide",
         t1: { x: s, y: 0 }, t2: { x: 0, y: s },
-        ops: [ID, { a: -1, b: 0, c: 0, d: 1, ex: 0, ey: s / 2 }]
+        // Centered lattice: pm's two ops, plus the same two again shifted by
+        // the centering point (s/2, s/2). REFLECT_X is the true mirror (fixed
+        // line x = 0); its shifted copy is the parallel glide, axis x = s/4,
+        // sliding s/2 along it. Only the one reflection direction, so there
+        // is no 2-fold rotation and it cannot collapse into cmm.
+        ops: [
+          ID, REFLECT_X,
+          { a: 1, b: 0, c: 0, d: 1, ex: s / 2, ey: s / 2 },
+          { a: -1, b: 0, c: 0, d: 1, ex: s / 2, ey: s / 2 }
+        ]
       },
       pmg: {
         label: "pmg", desc: "mirror + glide, 2-fold",
