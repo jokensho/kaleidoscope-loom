@@ -1,9 +1,44 @@
-"Kaleidoscope Loom" is a single-file interactive HTML pattern generator (`index.html`, ~1890 lines). Draw a small motif (freehand pen, lines, circles, dots) inside one square cell and it's echoed live across the whole canvas by whichever of the 17 wallpaper symmetry groups is selected, from p1 (translation only) through p6m (6-fold rotation with mirrors). The first seven (p1, p2, pm, cm, pmm, p4, p6) shipped first; the remaining ten (pg, pmg, pgg, cmm, p4m, p4g, p3, p3m1, p31m, p6m) were added 2026-09-29. Every stroke re-tiles the canvas on the same animation frame, no separate render step. `BRIEF.md` is the creative brief this was built from.
+# Kaleidoscope Loom
 
-Current state: working, fifth pass. First pass shipped the live tiling core. Second pass added three color palettes, live animation (spin/breathe/hue), and GIF export. Third pass added Escher edge-matching mode (p1/p2/p4 only) and SVG export. Fourth pass added `localStorage` autosave, unified Undo across motif and Escher edges, and a third drawing mode, World, the cell holds a small living Gray-Scott reaction-diffusion field (four presets: Coral, Spots, Mitosis, Waves) seeded from the current motif and left to evolve, tiled through the same symmetry machinery as everything else, plus fixed two real bugs in it (a numerical instability that crashed the field to black, and a stale-state bug that left it blank after reloading into a saved World-mode session). This pass added named presets: save the current design under a name, browse a scrollable gallery of everything saved, load any of them back or delete them, independent of the single-slot autosave. No build step or dependencies for drawing, palettes, any of the three modes, autosave, presets, PNG, or SVG; GIF export remains the one feature that needs a network connection (see Stack, below).
+A drawing tool for wallpaper-symmetry patterns. Draw a small motif in one square cell and it repeats live across the whole canvas under one of the 17 wallpaper symmetry groups, from p1 (translation only) to p6m (six-fold rotation with mirrors). Every stroke re-tiles the canvas on the same animation frame.
 
-Stack: vanilla HTML/CSS/JS, `<canvas>` 2D API only. Symmetry is implemented directly as affine transform matrices (`ctx.setTransform`), no geometry library. render(), exportSVG(), and now World mode's rendering all share one `forEachTileTransform()` helper that walks the lattice and yields each tile's transform, so canvas drawing and vector export can never drift apart on the underlying math, SVG's `matrix(a,b,c,d,e,f)` uses the exact same convention as canvas's `setTransform`, so the numbers pass through unchanged. World mode itself is a 96×96 Gray-Scott simulation with toroidal (wraparound) boundaries stepped each frame, rasterized to a small texture, and handed to the tiling loop via `ctx.drawImage` instead of path draws, Spin, Breathe, and Hue cycle all keep working on it automatically since those operate at the outer transform/filter level. Escher edge strokes are stored in cell-size-normalized coordinates (corners always exactly ±1) so they rescale correctly if the cell size slider moves. GIF export is the single exception to "no dependencies": it fetches `gif.js` from cdnjs at the moment Record is first clicked, plus its worker script as text turned into a blob URL. Everything else, including autosave, PNG, and SVG export, works fully offline.
+## Try it
 
-Still relevant: yes, complete fifth pass. Known simplifications worth remembering: the Motif-mode drawable region is a full cell rather than a minimal asymmetric fundamental domain; recorded GIFs are a fixed 4-second loop that won't always close perfectly seamlessly; World mode's SVG export embeds a PNG snapshot of the field rather than true vector data; autosave and presets are both local to one browser on one device, not a cloud save; a preset saved in World mode stores the seed motif and preset name, not the live simulation, so loading one restarts that field's evolution rather than resuming it mid-frame. Escher edge-matching for the reflection groups, counterchange (two-color, Escher-style antisymmetric) coloring, a noise-driven flow-field mode, and an L-system growth generator alongside Randomize are documented in BRIEF.md as natural next steps, not missing work for this pass.
+Open `index.html` in a browser. There is no build step and no server. Drawing, palettes, all three modes, autosave, saved designs, PNG export and SVG export work fully offline.
 
-Verification: `verify/` checks every group's transform set by computation rather than by eye. `node verify/extract_groupdefs.js` copies the group definitions verbatim out of `index.html`, then `node verify/check_group_ops.js` tests closure under composition, the required rotation orders, and whether mirrors and glides are present or absent as each group requires (so a group rendered with too much symmetry fails too), and `node verify/check_point_orbits.js` checks literal test-point orbits. All 17 pass. `cm` originally shipped with a single reflection that never had a fixed point, so it rendered glide-only symmetry despite its name; the checks were first written with its expectation relaxed to match, which hid the defect. Fixed 2026-09-29 with a centered lattice (a true mirror plus a parallel glide), and the checks now state the textbook definition. Planted fault on 2026-09-29: changing one p4 rotation from 90 to 60 degrees fails both checks.
+## What you can do
+
+- **Pick a symmetry group.** The eight most common groups are shown first; "Show all 17 groups" reveals the rest.
+- **Draw** with the pen, line, circle or dot tool. Undo, clear and randomize are one click away.
+- **Switch modes.** *Motif* repeats what you draw. *Escher edges* (groups p1, p2 and p4) lets you shape a cell's edges so the tiles fit together like an Escher tessellation. *World* seeds a small living reaction-diffusion field from your motif and tiles it through the same symmetry.
+- **Change the look.** Three palettes, plus Spin, Breathe and Hue animation.
+- **Keep designs.** The current design autosaves, and you can save any design under a name, browse the saved ones and load or delete them. Both live in this browser only.
+- **Export** PNG or SVG, or record a four-second looping GIF. GIF export is the one feature that needs a network connection: it loads `gif.js` from cdnjs the first time Record is pressed.
+
+## How it works
+
+Plain HTML, CSS and JavaScript on a 2D canvas, with no libraries. Each symmetry group is a set of affine transform matrices applied through `ctx.setTransform`. Canvas drawing, SVG export and World mode all use one helper, `forEachTileTransform()`, that walks the lattice and yields each tile's transform, so the picture and the vector export cannot drift apart. SVG's `matrix(a,b,c,d,e,f)` uses the same convention as canvas, so the numbers pass through unchanged.
+
+World mode is a 96 by 96 Gray-Scott simulation with wraparound edges, stepped every frame and drawn into the tiling with `ctx.drawImage`. Spin, Breathe and Hue keep working on it because they act on the outer transform and filter. Escher edge strokes are stored in cell-normalized coordinates, so they rescale when the cell-size slider moves.
+
+## Checking the symmetry maths
+
+`verify/` tests each group's transforms by computation rather than by eye:
+
+```
+node verify/extract_groupdefs.js
+node verify/check_group_ops.js
+node verify/check_point_orbits.js
+```
+
+The first copies the group definitions out of `index.html`. The second checks closure under composition, the required rotation orders, and that mirrors and glides are present or absent exactly as each group requires, so a group drawn with too much symmetry fails as well as one with too little. The third checks the orbits of literal test points. All 17 groups pass. Changing one p4 rotation from 90 to 60 degrees makes both checks fail, which is how the checks were shown to catch real faults.
+
+## Known limitations
+
+- Motif mode draws in a full cell, not in a minimal asymmetric fundamental domain.
+- Recorded GIFs are a fixed four-second loop and do not always close perfectly.
+- World mode's SVG export embeds a PNG snapshot of the field, not vector data.
+- Autosave and saved designs are local to one browser on one device.
+- A design saved in World mode stores the seed motif and preset name, so loading it restarts the field's evolution instead of resuming mid-frame.
+- Escher edge matching covers p1, p2 and p4 only.
+- Not tested on real phones or with screen readers.
