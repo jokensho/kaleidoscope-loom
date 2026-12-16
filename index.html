@@ -243,6 +243,8 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
+  .group-grid.collapsed .group-btn.extra:not(.active) { display: none; }
+  #groupMoreBtn { width: 100%; margin-top: 8px; }
   .group-btn:disabled, .group-btn:disabled:hover {
     opacity: 0.35;
     cursor: not-allowed;
@@ -460,7 +462,8 @@
 
     <section>
       <h2>Symmetry group</h2>
-      <div class="group-grid" id="groupGrid"></div>
+      <div class="group-grid collapsed" id="groupGrid"></div>
+      <button class="action-btn secondary" id="groupMoreBtn" aria-expanded="false">Show all 17 groups</button>
     </section>
 
     <section id="escherSection" style="display:none;">
@@ -1755,8 +1758,19 @@
   }
 
   // ---------- UI wiring ----------
+  // The panel opens with a short list of the most recognisable groups; the
+  // other nine sit behind a toggle. A group outside the short list (loaded
+  // from autosave or a saved pattern) opens the full list so it stays visible.
+  const CORE_GROUPS = ["p1", "p2", "pmm", "p4", "p4m", "p3", "p6", "p6m"];
+  function setGroupsExpanded(on) {
+    document.getElementById("groupGrid").classList.toggle("collapsed", !on);
+    const more = document.getElementById("groupMoreBtn");
+    more.textContent = on ? "Show fewer groups" : "Show all 17 groups";
+    more.setAttribute("aria-expanded", on ? "true" : "false");
+  }
   function selectGroup(key) {
     state.group = key;
+    if (CORE_GROUPS.indexOf(key) === -1) setGroupsExpanded(true);
     document.querySelectorAll(".group-btn").forEach((b) => b.classList.toggle("active", b.dataset.group === key));
     updateEscherSectionVisibility();
     requestRender();
@@ -1766,12 +1780,17 @@
   GROUP_ORDER.forEach((key) => {
     const def = groupDefs(100)[key];
     const btn = document.createElement("button");
-    btn.className = "group-btn" + (key === state.group ? " active" : "");
+    btn.className = "group-btn" + (key === state.group ? " active" : "") + (CORE_GROUPS.indexOf(key) === -1 ? " extra" : "");
     btn.dataset.group = key;
     btn.innerHTML = "<strong>" + def.label + "</strong><span>" + def.desc + "</span>";
     btn.addEventListener("click", () => { if (!btn.disabled) selectGroup(key); });
     groupGrid.appendChild(btn);
   });
+
+  document.getElementById("groupMoreBtn").addEventListener("click", () => {
+    setGroupsExpanded(document.getElementById("groupGrid").classList.contains("collapsed"));
+  });
+  if (CORE_GROUPS.indexOf(state.group) === -1) setGroupsExpanded(true);
 
   document.querySelectorAll("#toolRow .tool-btn").forEach((btn) => {
     if (btn.dataset.tool === state.tool) btn.classList.add("active");
