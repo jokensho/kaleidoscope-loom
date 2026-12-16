@@ -79,13 +79,19 @@
     position: absolute;
     bottom: 18px;
     left: 24px;
-    color: var(--stage-ink-soft);
-    font-size: 12px;
+    color: var(--stage-ink);
+    background: rgba(27,24,48,0.78);
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
     max-width: 360px;
     line-height: 1.5;
     pointer-events: none;
     user-select: none;
+    transition: opacity 0.5s ease;
   }
+  #stage.stage-light #hint { background: rgba(247,242,234,0.86); }
+  #hint.hint-done { opacity: 0; }
   #panel {
     width: 300px;
     flex-shrink: 0;
@@ -426,7 +432,7 @@
     }
     #title-mark { top: 10px; left: 14px; }
     #title-mark strong { font-size: 15px; }
-    #hint { display: none; }
+    #hint { bottom: 10px; left: 14px; right: 14px; max-width: none; font-size: 12px; padding: 8px 12px; }
     #panel h1, #panel .tagline { display: none; }
   }
 </style>
@@ -436,7 +442,7 @@
   <div id="stage">
     <div id="title-mark"><strong>Kaleidoscope Loom</strong>draw once, watch it repeat</div>
     <canvas id="loomCanvas"></canvas>
-    <div id="hint">Draw inside the dashed cell. Every mark you make there is echoed across the canvas by the symmetry group you've picked &mdash; try switching groups mid-drawing. Your work autosaves in this browser.</div>
+    <div id="hint">Start here: draw inside the dashed square. Whatever you draw repeats across the canvas. Then try another symmetry group in the panel. Your work autosaves in this browser.</div>
   </div>
 
   <div id="panel">
@@ -1331,7 +1337,19 @@
   let dragStart = null;
   let penPoints = null;
 
+  // The first-run hint fades once the visitor has drawn something, and
+  // stays away on later visits.
+  const hintEl = document.getElementById("hint");
+  const HINT_KEY = "kaleidoscope-loom-hint-seen";
+  try { if (localStorage.getItem(HINT_KEY)) hintEl.classList.add("hint-done"); } catch (e) { /* storage unavailable */ }
+  function dismissHint() {
+    if (hintEl.classList.contains("hint-done")) return;
+    hintEl.classList.add("hint-done");
+    try { localStorage.setItem(HINT_KEY, "1"); } catch (e) { /* storage unavailable */ }
+  }
+
   canvas.addEventListener("pointerdown", (e) => {
+    dismissHint();
     canvas.setPointerCapture(e.pointerId);
     const p = localFromEvent(e);
     if (state.mode === "escher" && state.escherTarget) {
