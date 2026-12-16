@@ -182,6 +182,11 @@
     border-radius: 50%;
     cursor: pointer;
     border: 2px solid rgba(0,0,0,0.14);
+    padding: 0;
+  }
+  button:focus-visible, input:focus-visible, canvas:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
   .swatch.active {
     border-color: var(--ink);
@@ -298,7 +303,6 @@
     color: var(--ink);
   }
   .preset-save-row input[type="text"]:focus {
-    outline: none;
     border-color: var(--accent);
   }
   .preset-save-row .action-btn {
@@ -443,7 +447,7 @@
 <div id="app">
   <div id="stage">
     <div id="title-mark"><strong>Kaleidoscope Loom</strong>draw once, watch it repeat</div>
-    <canvas id="loomCanvas"></canvas>
+    <canvas id="loomCanvas" role="img" aria-label="Drawing canvas: draw a motif inside the dashed square and it repeats across the pattern"></canvas>
     <div id="hint">Start here: draw inside the dashed square. Whatever you draw repeats across the canvas. Then try another symmetry group in the panel. Your work autosaves in this browser.</div>
   </div>
 
@@ -511,7 +515,7 @@
       <h2>Color &amp; weight</h2>
       <div class="swatches" id="swatchRow"></div>
       <div class="slider-row" style="margin-top:12px;">
-        <label>Weight</label>
+        <label for="weightSlider">Weight</label>
         <input type="range" id="weightSlider" min="1" max="9" step="0.5" value="4">
       </div>
     </section>
@@ -519,7 +523,7 @@
     <section>
       <h2>Repeat scale</h2>
       <div class="slider-row">
-        <label>Cell size</label>
+        <label for="cellSlider">Cell size</label>
         <input type="range" id="cellSlider" min="60" max="240" step="2" value="130">
       </div>
     </section>
@@ -543,7 +547,7 @@
         <label class="check-item"><input type="checkbox" id="animHue"> Cycle color hue</label>
       </div>
       <div class="slider-row">
-        <label>Speed</label>
+        <label for="speedSlider">Speed</label>
         <input type="range" id="speedSlider" min="0.25" max="3" step="0.05" value="1">
       </div>
     </section>
@@ -563,7 +567,7 @@
     <section>
       <h2>Saved patterns</h2>
       <div class="preset-save-row">
-        <input type="text" id="presetNameInput" placeholder="Name this pattern&hellip;" maxlength="40">
+        <input type="text" id="presetNameInput" aria-label="Pattern name" placeholder="Name this pattern&hellip;" maxlength="40">
         <button class="action-btn" id="presetSaveBtn">Save</button>
       </div>
       <div class="status-text" id="presetStatus"></div>
@@ -661,8 +665,8 @@
     // p3m1 the mirror passes through it (REFLECT_Y, ex=ey=0); in p31m it is
     // deliberately offset by a third of the hex cell height so the origin's
     // 3-fold point has no mirror through it at all, only a different,
-    // translation-related 3-fold point does. Verified by
-    // Tools-external check in the queue item's findings, not by eye.
+    // translation-related 3-fold point does. Verified by the checks in
+    // verify/, not by eye.
     const rot3 = [0, 120, 240].map(rot);
     const rot6 = [0, 60, 120, 180, 240, 300].map(rot);
     const p31mMirror = { a: 1, b: 0, c: 0, d: -1, ex: 0, ey: s * Math.sqrt(3) / 3 };
@@ -688,7 +692,7 @@
         // A glide with no mirror: reflect y, then slide half a cell along the
         // mirror's own axis. Squares to a full lattice translation (s, 0),
         // not to identity, which is exactly what keeps it a glide and not a
-        // disguised mirror; see the queue item's findings for the check.
+        // disguised mirror; verify/check_group_ops.js tests this.
         ops: [ID, { a: 1, b: 0, c: 0, d: -1, ex: s / 2, ey: 0 }]
       },
       cm: {
@@ -1803,6 +1807,7 @@
   const swatchRow = document.getElementById("swatchRow");
   const customColor = document.createElement("input");
   customColor.type = "color";
+  customColor.setAttribute("aria-label", "Custom color");
   customColor.value = "#e8a0a0";
   customColor.addEventListener("input", () => {
     state.color = customColor.value;
@@ -1813,7 +1818,9 @@
     swatchRow.innerHTML = "";
     const swatches = PALETTES[state.palette].swatches;
     swatches.forEach((color, i) => {
-      const sw = document.createElement("div");
+      const sw = document.createElement("button");
+      sw.type = "button";
+      sw.setAttribute("aria-label", "Color " + (i + 1) + " of " + swatches.length + " (" + color + ")");
       sw.className = "swatch" + (i === 0 ? " active" : "");
       sw.style.background = color;
       sw.addEventListener("click", () => {
