@@ -830,7 +830,7 @@
     recording: false,
     mode: "motif",                        // "motif" | "escher" | "world"
     edgeStrokes: { left: null, top: null }, // normalized points (-1..1), corner-forced at both ends
-    escherTarget: null,                    // "left" | "top" | null — which edge is armed for capture
+    escherTarget: null,                    // "left" | "top" | null: which edge is armed for capture
     worldPreset: "coral"
   };
   const SPIN_DEG_PER_SEC = 16;
@@ -861,7 +861,7 @@
         edgeStrokes: state.edgeStrokes
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
-    } catch (e) { /* storage full or unavailable — fail silently, drawing still works */ }
+    } catch (e) { /* storage full or unavailable, fail silently, drawing still works */ }
   }
   function loadState() {
     try {
@@ -884,7 +884,7 @@
   // ---------- named presets ----------
   // Separate from autosave: autosave is one silent slot that always tracks
   // "whatever's open right now." Presets are an explicit, named, unlimited
-  // gallery — save a design deliberately, keep working in a different
+  // gallery: save a design deliberately, keep working in a different
   // direction, come back to any of them later. Same storage mechanism, a
   // different key, and no live World-mode field data (see saveCurrentAsPreset).
   const PRESETS_KEY = "kaleidoscope-loom-presets-v1";
@@ -975,12 +975,12 @@
   // derived so the boundary always interlocks with its neighbors exactly.
   //   p1  (TT):  opposite edges are straight translations of each other.
   //   p2  (PC):  opposite edges are 180° rotations of each other about the
-  //              cell center — literally the same ROT180 used for tiling.
+  //              cell center, literally the same ROT180 used for tiling.
   //   p4  (CC):  each edge is the previous edge rotated -90° about the
   //              corner they share; walking all four closes the loop.
   // pm/cm/pmm/p6 aren't included: they either need a half-cell asymmetric
   // domain or a non-square cell shape to state a clean rule, out of scope
-  // for this pass (see BRIEF.md).
+  // for this pass.
   function rotatePointAbout(p, deg, about) {
     const rad = deg * Math.PI / 180;
     const a = Math.cos(rad), b = Math.sin(rad), c = -Math.sin(rad), d = Math.cos(rad);
@@ -1125,7 +1125,7 @@
     const preset = RD_PRESETS[state.worldPreset] || RD_PRESETS.coral;
     const f = preset.f, k = preset.k;
     // Du/Dv paired to the plain (unweighted) 4-neighbor Laplacian below, not
-    // the weighted-kernel convention (Du=1, Dv=0.5) seen in some references —
+    // the weighted-kernel convention (Du=1, Dv=0.5) seen in some references,
     // those two conventions are not interchangeable. For an explicit-Euler
     // 2D diffusion step on a unit grid, stability needs D*dt <= 0.25; these
     // values sit comfortably under that, which the 1.0/0.5 pairing did not
@@ -1162,7 +1162,7 @@
   }
 
   // A stable Gray-Scott field realistically peaks around V≈0.3–0.4, never
-  // near 1.0 — mapping color linearly against the full [0,1] range left even
+  // near 1.0, mapping color linearly against the full [0,1] range left even
   // the liveliest part of the pattern looking washed out. Stretched against
   // a calibrated ceiling instead, so the pattern's actual peak reads as full
   // color rather than a third of the way there.
@@ -1503,7 +1503,7 @@
 
   // ---------- export: animated GIF ----------
   // gif.js has no pure-canvas equivalent worth hand-rolling here, so it's
-  // fetched from cdnjs on first use rather than bundled — this is the one
+  // fetched from cdnjs on first use rather than bundled, this is the one
   // place this file needs a network connection. The worker script is fetched
   // as text and turned into a blob URL so no second file is ever needed on
   // disk; everything the browser touches still comes from this one HTML file
@@ -1728,7 +1728,7 @@
     let groups = "";
 
     if (state.mode === "world") {
-      // Raster field, not vector strokes — embedded once via <defs>, then
+      // Raster field, not vector strokes, embedded once via <defs>, then
       // reused per tile with <use>, so the data URI isn't repeated hundreds
       // of times over. Still a real, honest SVG file; just not scalable
       // vector data underneath, because the source isn't vector data either.
@@ -1965,7 +1965,7 @@
     if (!list.length) {
       const empty = document.createElement("div");
       empty.className = "preset-empty";
-      empty.textContent = "No saved patterns yet — name one above to keep it.";
+      empty.textContent = "No saved patterns yet. Name one above to keep it.";
       container.appendChild(empty);
       return;
     }
@@ -2030,7 +2030,7 @@
       setPresetStatus('Saved "' + name + '".');
       renderPresetList();
     } else {
-      setPresetStatus("Couldn't save — local storage might be full.");
+      setPresetStatus("Couldn't save. Local storage might be full.");
     }
   }
   function applyPreset(id) {
