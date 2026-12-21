@@ -1779,7 +1779,11 @@
   function selectGroup(key) {
     state.group = key;
     if (CORE_GROUPS.indexOf(key) === -1) setGroupsExpanded(true);
-    document.querySelectorAll(".group-btn").forEach((b) => b.classList.toggle("active", b.dataset.group === key));
+    document.querySelectorAll(".group-btn").forEach((b) => {
+      const on = b.dataset.group === key;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
     updateEscherSectionVisibility();
     requestRender();
   }
@@ -1790,6 +1794,7 @@
     const btn = document.createElement("button");
     btn.className = "group-btn" + (key === state.group ? " active" : "") + (CORE_GROUPS.indexOf(key) === -1 ? " extra" : "");
     btn.dataset.group = key;
+    btn.setAttribute("aria-pressed", key === state.group ? "true" : "false");
     btn.innerHTML = "<strong>" + def.label + "</strong><span>" + def.desc + "</span>";
     btn.addEventListener("click", () => { if (!btn.disabled) selectGroup(key); });
     groupGrid.appendChild(btn);
@@ -1802,9 +1807,13 @@
 
   document.querySelectorAll("#toolRow .tool-btn").forEach((btn) => {
     if (btn.dataset.tool === state.tool) btn.classList.add("active");
+    btn.setAttribute("aria-pressed", btn.dataset.tool === state.tool ? "true" : "false");
     btn.addEventListener("click", () => {
       state.tool = btn.dataset.tool;
-      document.querySelectorAll("#toolRow .tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll("#toolRow .tool-btn").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
     });
   });
 
@@ -1815,7 +1824,10 @@
   customColor.value = "#e8a0a0";
   customColor.addEventListener("input", () => {
     state.color = customColor.value;
-    document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+    document.querySelectorAll(".swatch").forEach((s) => {
+      s.classList.remove("active");
+      s.setAttribute("aria-pressed", "false");
+    });
   });
 
   function buildSwatchRow() {
@@ -1826,11 +1838,16 @@
       sw.type = "button";
       sw.setAttribute("aria-label", "Color " + (i + 1) + " of " + swatches.length + " (" + color + ")");
       sw.className = "swatch" + (i === 0 ? " active" : "");
+      sw.setAttribute("aria-pressed", i === 0 ? "true" : "false");
       sw.style.background = color;
       sw.addEventListener("click", () => {
         state.color = color;
-        document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+        document.querySelectorAll(".swatch").forEach((s) => {
+          s.classList.remove("active");
+          s.setAttribute("aria-pressed", "false");
+        });
         sw.classList.add("active");
+        sw.setAttribute("aria-pressed", "true");
       });
       swatchRow.appendChild(sw);
     });
@@ -1843,7 +1860,11 @@
     const def = PALETTES[key];
     stage.style.background = "radial-gradient(circle at 50% 40%, " + def.bgB + ", " + def.bgA + " 70%)";
     stage.classList.toggle("stage-light", !!def.light);
-    document.querySelectorAll(".palette-btn").forEach((b) => b.classList.toggle("active", b.dataset.palette === key));
+    document.querySelectorAll(".palette-btn").forEach((b) => {
+      const on = b.dataset.palette === key;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
     buildSwatchRow();
     requestRender();
   }
@@ -1854,6 +1875,7 @@
     const btn = document.createElement("button");
     btn.className = "palette-btn" + (key === state.palette ? " active" : "");
     btn.dataset.palette = key;
+    btn.setAttribute("aria-pressed", key === state.palette ? "true" : "false");
     const dots = def.swatches.slice(0, 4).map((c) => '<i style="background:' + c + '"></i>').join("");
     btn.innerHTML = '<span class="swatch-preview">' + dots + "</span>" + def.label;
     btn.addEventListener("click", () => applyPalette(key));
@@ -1891,7 +1913,11 @@
   function setMode(mode) {
     state.mode = mode;
     state.escherTarget = null;
-    document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    document.querySelectorAll(".mode-btn").forEach((b) => {
+      const on = b.dataset.mode === mode;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
     if (mode === "escher" && ESCHER_GROUPS.indexOf(state.group) === -1) selectGroup("p4");
     if (mode === "world" && !worldSeeded) { seedWorldFromMotif(); worldSeeded = true; }
     if (mode !== "world") worldSeeded = false;
@@ -1916,9 +1942,13 @@
   });
   document.querySelectorAll("#worldPresetRow .tool-btn").forEach((btn) => {
     if (btn.dataset.preset === state.worldPreset) btn.classList.add("active");
+    btn.setAttribute("aria-pressed", btn.dataset.preset === state.worldPreset ? "true" : "false");
     btn.addEventListener("click", () => {
       state.worldPreset = btn.dataset.preset;
-      document.querySelectorAll("#worldPresetRow .tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll("#worldPresetRow .tool-btn").forEach((b) => {
+        b.classList.toggle("active", b === btn);
+        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+      });
       requestRender();
     });
   });
@@ -2049,8 +2079,11 @@
     if (GROUP_ORDER.indexOf(preset.group) !== -1) selectGroup(preset.group);
     if (preset.worldPreset && RD_PRESETS[preset.worldPreset]) {
       state.worldPreset = preset.worldPreset;
-      document.querySelectorAll("#worldPresetRow .tool-btn").forEach((b) =>
-        b.classList.toggle("active", b.dataset.preset === state.worldPreset));
+      document.querySelectorAll("#worldPresetRow .tool-btn").forEach((b) => {
+        const on = b.dataset.preset === state.worldPreset;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
     }
     worldSeeded = false; // force a fresh reseed from this preset's motif if it's a World-mode preset
     setMode(preset.mode || "motif");
