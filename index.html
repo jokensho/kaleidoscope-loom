@@ -2059,7 +2059,9 @@
       delBtn.className = "preset-delete-btn";
       delBtn.textContent = "✕";
       delBtn.title = "Delete";
+      delBtn.setAttribute("aria-label", 'Delete "' + p.name + '"');
       delBtn.addEventListener("click", () => {
+        if (!window.confirm('Delete "' + p.name + '"? This cannot be undone.')) return;
         savePresetList(loadPresetList().filter((x) => x.id !== p.id));
         renderPresetList();
         setPresetStatus('Deleted "' + p.name + '".');
