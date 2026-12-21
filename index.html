@@ -1239,7 +1239,10 @@
   }
 
   // ---------- render ----------
-  function render() {
+  // withOutline is false for export frames: the dashed cell guide is an
+  // editing aid, and the SVG export already omits it, so PNG and GIF frames
+  // render once without it too.
+  function render(withOutline = true) {
     const w = stage.clientWidth;
     const h = stage.clientHeight;
     const c = stageCenter();
@@ -1279,12 +1282,14 @@
     // reset to plain dpr transform for the UI overlay (cell outline)
     ctx.filter = "none";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.save();
-    ctx.strokeStyle = PALETTES[state.palette].outline;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([5, 5]);
-    ctx.strokeRect(c.x - s / 2, c.y - s / 2, s, s);
-    ctx.restore();
+    if (withOutline) {
+      ctx.save();
+      ctx.strokeStyle = PALETTES[state.palette].outline;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([5, 5]);
+      ctx.strokeRect(c.x - s / 2, c.y - s / 2, s, s);
+      ctx.restore();
+    }
 
     ctx.restore();
     state.dirty = false;
@@ -1514,10 +1519,15 @@
 
   // ---------- export: PNG ----------
   function exportPNG() {
+    // One clean frame without the dashed editing outline, captured, then the
+    // on-screen view is put back. All synchronous, so nothing paints in
+    // between and the outline never visibly blinks off.
+    render(false);
     const link = document.createElement("a");
     link.download = "kaleidoscope-loom-" + state.group + ".png";
     link.href = canvas.toDataURL("image/png");
     link.click();
+    render(true);
   }
 
   // ---------- export: animated GIF ----------
@@ -1613,8 +1623,13 @@
       let captured = 0;
       await new Promise((resolve) => {
         const iv = setInterval(() => {
+          // Clean frame: render without the dashed editing outline, copy the
+          // canvas into the GIF frame, then restore the on-screen view. All
+          // synchronous, so the outline never visibly blinks off.
+          render(false);
           gifCtx.clearRect(0, 0, gifCanvas.width, gifCanvas.height);
           gifCtx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, gifCanvas.width, gifCanvas.height);
+          render(true);
           gif.addFrame(gifCanvas, { copy: true, delay: delayMs });
           captured++;
           setGifStatus("Capturing frame " + captured + " / " + totalFrames + "…");
