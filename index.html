@@ -460,6 +460,9 @@
     }
     #panel .tagline { display: none; }
   }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -565,6 +568,7 @@
         <label class="check-item"><input type="checkbox" id="animBreathe"> Breathe (pulse cell size)</label>
         <label class="check-item"><input type="checkbox" id="animHue"> Cycle color hue</label>
       </div>
+      <p class="hint-text" id="motionNote" hidden>Your system asks for reduced motion, so Spin, Breathe and Hue are switched off.</p>
       <div class="slider-row">
         <label for="speedSlider">Speed</label>
         <input type="range" id="speedSlider" min="0.25" max="3" step="0.05" value="1">
@@ -1995,7 +1999,9 @@
     const on = anim.spin || anim.breathe || anim.hue;
     recordBtn.disabled = !on || state.recording;
     if (!state.recording) {
-      setGifStatus(on ? "Ready to record a 4-second loop." : "Turn on an animation above to enable GIF recording.");
+      setGifStatus(on ? "Ready to record a 4-second loop."
+        : prefersReducedMotion() ? "Animations are off because your system asks for reduced motion."
+        : "Turn on an animation above to enable GIF recording.");
     }
     requestRender();
   }
@@ -2012,6 +2018,35 @@
     state.animation.speed = parseFloat(e.target.value);
   });
   recordBtn.addEventListener("click", recordGif);
+
+  // ---------- reduced motion ----------
+  // Same helper as the sibling pieces: when the visitor's system asks for
+  // reduced motion, Spin, Breathe and Hue stay off. The boxes are opt-in, so
+  // this gates a user-toggled feature: the preference wins, the boxes are
+  // disabled with a visible note instead of silently doing nothing, and they
+  // come back if the preference clears.
+  const motionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  function prefersReducedMotion() {
+    return !!(motionQuery && motionQuery.matches);
+  }
+  const ANIM_BOXES = [["animSpin", "spin"], ["animBreathe", "breathe"], ["animHue", "hue"]];
+  function refreshMotionPreference() {
+    const reduce = prefersReducedMotion();
+    ANIM_BOXES.forEach(([id, key]) => {
+      const box = document.getElementById(id);
+      if (reduce && box.checked) {
+        box.checked = false;
+        state.animation[key] = false;
+      }
+      box.disabled = reduce;
+    });
+    document.getElementById("motionNote").hidden = !reduce;
+    refreshAnimState();
+  }
+  if (motionQuery) {
+    if (motionQuery.addEventListener) motionQuery.addEventListener("change", refreshMotionPreference);
+    else if (motionQuery.addListener) motionQuery.addListener(refreshMotionPreference);
+  }
 
   // ---------- named preset UI ----------
   function formatPresetDate(ts) {
@@ -2137,6 +2172,7 @@
   sizeGifCanvas();
   applyPalette(state.palette);
   setMode(state.mode);
+  refreshMotionPreference();
   if (!restoredHasContent) randomMotif();
   loop();
 })();
