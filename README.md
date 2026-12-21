@@ -4,7 +4,7 @@ A drawing tool for wallpaper-symmetry patterns. Draw a small motif in one square
 
 ## Try it
 
-Open `index.html` in a browser. There is no build step and no server. Drawing, palettes, all three modes, autosave, saved designs, PNG export and SVG export work fully offline.
+Open `index.html` in a browser. There is no build step and no server. Drawing, palettes, all three modes, autosave, saved designs, PNG export, SVG export and GIF recording all work fully offline. GIF recording runs on gif.js 0.2.0, vendored at `vendor/gif.js` with its MIT license beside it; the worker source is inlined in the page so recording also works when the file is opened directly.
 
 ## What you can do
 
@@ -13,11 +13,11 @@ Open `index.html` in a browser. There is no build step and no server. Drawing, p
 - **Switch modes.** *Motif* repeats what you draw. *Escher edges* (groups p1, p2 and p4) lets you shape a cell's edges so the tiles fit together like an Escher tessellation. *World* seeds a small living reaction-diffusion field from your motif and tiles it through the same symmetry.
 - **Change the look.** Three palettes, plus Spin, Breathe and Hue animation.
 - **Keep designs.** The current design autosaves, and you can save any design under a name, browse the saved ones and load or delete them. Both live in this browser only.
-- **Export** PNG or SVG, or record a four-second looping GIF. GIF export is the one feature that needs a network connection: it loads `gif.js` from cdnjs the first time Record is pressed.
+- **Export** PNG or SVG, or record a four-second looping GIF. GIF recording runs on the vendored gif.js, so it needs no network connection.
 
 ## How it works
 
-Plain HTML, CSS and JavaScript on a 2D canvas, with no libraries. Each symmetry group is a set of affine transform matrices applied through `ctx.setTransform`. Canvas drawing, SVG export and World mode all use one helper, `forEachTileTransform()`, that walks the lattice and yields each tile's transform, so the picture and the vector export cannot drift apart. SVG's `matrix(a,b,c,d,e,f)` uses the same convention as canvas, so the numbers pass through unchanged.
+Plain HTML, CSS and JavaScript on a 2D canvas. The one library is gif.js 0.2.0 (MIT), vendored at `vendor/gif.js` and used only for GIF recording. Each symmetry group is a set of affine transform matrices applied through `ctx.setTransform`. Canvas drawing, SVG export and World mode all use one helper, `forEachTileTransform()`, that walks the lattice and yields each tile's transform, so the picture and the vector export cannot drift apart. SVG's `matrix(a,b,c,d,e,f)` uses the same convention as canvas, so the numbers pass through unchanged.
 
 World mode is a 96 by 96 Gray-Scott simulation with wraparound edges, stepped every frame and drawn into the tiling with `ctx.drawImage`. Spin, Breathe and Hue keep working on it because they act on the outer transform and filter. Escher edge strokes are stored in cell-normalized coordinates, so they rescale when the cell-size slider moves.
 
