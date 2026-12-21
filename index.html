@@ -1364,7 +1364,9 @@
 
   function updateEdgeButtons() {
     document.querySelectorAll(".edge-btn").forEach((b) => {
-      b.classList.toggle("armed", b.dataset.edge === state.escherTarget);
+      const on = b.dataset.edge === state.escherTarget;
+      b.classList.toggle("armed", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
     });
   }
 
